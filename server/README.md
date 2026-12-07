@@ -27,7 +27,7 @@ Demo login: phone `919999999999` (the 6-digit OTP is printed in the server conso
 | GET | `/threads` | `Authorization: Bearer <token>` |
 | GET | `/threads/:id/messages` | `Authorization: Bearer <token>` |
 
-Phones are normalized (spaces, `-`, `(`, `)` removed). OTPs expire after 5 minutes and live in memory, so they reset when the server restarts.
+Phones are normalized to digits only (spaces, `+`, `-`, `(`, `)` removed). OTPs expire after 5 minutes and live in memory, so they reset when the server restarts.
 
 ## Sockets
 
