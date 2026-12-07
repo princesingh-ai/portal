@@ -4,7 +4,9 @@ const at = minutesAgo => new Date(Date.now() - minutesAgo * 60_000);
 const DAY_MS = 86_400_000;
 
 const startOfUtcDay = date =>
-  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
 
 const daysAgo = days => startOfUtcDay(new Date(Date.now() - days * DAY_MS));
 
@@ -18,8 +20,8 @@ const USERS = [
 
 // Deliberately uneven: the grid should show quiet days, warm days and hot days.
 const ACTIVITY_PATTERN = [
-  4, 2, 0, 5, 1, 3, 0, 2, 5, 4, 1, 0, 3, 2, 4, 1, 5, 0, 2, 3, 4, 1, 0, 5, 2,
-  3, 1, 4, 0, 2, 5, 3, 1, 4, 2,
+  4, 2, 0, 5, 1, 3, 0, 2, 5, 4, 1, 0, 3, 2, 4, 1, 5, 0, 2, 3, 4, 1, 0, 5, 2, 3,
+  1, 4, 0, 2, 5, 3, 1, 4, 2,
 ];
 
 const POSTS = [

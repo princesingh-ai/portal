@@ -10,7 +10,9 @@ const DAY_MS = 86_400_000;
 const POST_TYPES = ['TEXT', 'MILESTONE', 'IMAGE'];
 
 const startOfUtcDay = date =>
-  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
 
 const authorInclude = {
   author: {
