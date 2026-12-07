@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+}
+
+model User {
+  id          String   @id @default(cuid())
+  phoneNumber String   @unique
+  name        String?
+  avatarUrl   String?
+  createdAt   DateTime @default(now())
+
+  memberships ThreadMember[]
+  messages    Message[]
+}
+
+model Thread {
+  id            String   @id @default(cuid())
+  isGroup       Boolean  @default(false)
+  name          String?
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  members  ThreadMember[]
+  messages Message[]
+
+  @@index([lastMessageAt])
+}
+
+model ThreadMember {
+  threadId String
+  userId   String
+
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id        String        @id @default(cuid())
+  threadId  String
+  senderId  String
+  text      String
+  status    MessageStatus @default(SENT)
+  createdAt DateTime      @default(now())
+
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}
