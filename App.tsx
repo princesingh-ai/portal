@@ -1,13 +1,35 @@
-import React from 'react';
-import {StatusBar, StyleSheet} from 'react-native';
+import React, {useEffect} from 'react';
+import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 
+import {AuthStackNavigator} from './src/navigation/AuthStackNavigator';
 import {RootNavigator} from './src/navigation/RootNavigator';
-import {navigationTheme} from './src/theme';
+import {useSocketSync} from './src/services/useSocketSync';
+import {useAuthStore} from './src/store/useAuthStore';
+import {useChatStore} from './src/store/useChatStore';
+import {colors, navigationTheme} from './src/theme';
 
 export default function App() {
+  const hydrated = useAuthStore(state => state.hydrated);
+  const token = useAuthStore(state => state.token);
+  const hydrate = useAuthStore(state => state.hydrate);
+  const resetChats = useChatStore(state => state.reset);
+
+  useSocketSync();
+
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  // Signing out must not leave the previous account's chats on screen.
+  useEffect(() => {
+    if (!token) {
+      resetChats();
+    }
+  }, [resetChats, token]);
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
@@ -16,9 +38,15 @@ export default function App() {
           backgroundColor="transparent"
           translucent
         />
-        <NavigationContainer theme={navigationTheme}>
-          <RootNavigator />
-        </NavigationContainer>
+        {hydrated ? (
+          <NavigationContainer theme={navigationTheme}>
+            {token ? <RootNavigator /> : <AuthStackNavigator />}
+          </NavigationContainer>
+        ) : (
+          <View style={styles.splash}>
+            <ActivityIndicator color={colors.accentPrimary} />
+          </View>
+        )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -26,4 +54,10 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: {flex: 1},
+  splash: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
 });

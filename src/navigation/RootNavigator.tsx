@@ -25,6 +25,7 @@ const renderTabBar = (props: BottomTabBarProps) => {
 export function RootNavigator() {
   return (
     <Tab.Navigator
+      initialRouteName="Chats"
       screenOptions={{headerShown: false}}
       sceneContainerStyle={{backgroundColor: colors.background}}
       tabBar={renderTabBar}>
