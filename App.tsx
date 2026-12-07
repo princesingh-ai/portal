@@ -9,6 +9,7 @@ import {RootNavigator} from './src/navigation/RootNavigator';
 import {useSocketSync} from './src/services/useSocketSync';
 import {useAuthStore} from './src/store/useAuthStore';
 import {useChatStore} from './src/store/useChatStore';
+import {useHubStore} from './src/store/useHubStore';
 import {colors, navigationTheme} from './src/theme';
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
   const token = useAuthStore(state => state.token);
   const hydrate = useAuthStore(state => state.hydrate);
   const resetChats = useChatStore(state => state.reset);
+  const resetHub = useHubStore(state => state.reset);
 
   useSocketSync();
 
@@ -23,12 +25,13 @@ export default function App() {
     hydrate();
   }, [hydrate]);
 
-  // Signing out must not leave the previous account's chats on screen.
+  // Signing out must not leave the previous account's data on screen.
   useEffect(() => {
     if (!token) {
       resetChats();
+      resetHub();
     }
-  }, [resetChats, token]);
+  }, [resetChats, resetHub, token]);
 
   return (
     <GestureHandlerRootView style={styles.root}>

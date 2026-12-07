@@ -13,6 +13,12 @@ enum MessageStatus {
   READ
 }
 
+enum PostType {
+  TEXT
+  MILESTONE
+  IMAGE
+}
+
 model User {
   id          String   @id @default(cuid())
   phoneNumber String   @unique
@@ -22,6 +28,8 @@ model User {
 
   memberships ThreadMember[]
   messages    Message[]
+  posts       Post[]
+  activities  UserActivity[]
 }
 
 model Thread {
@@ -62,4 +70,28 @@ model Message {
   sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  authorId  String
+  content   String
+  type      PostType @default(TEXT)
+  createdAt DateTime @default(now())
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+model UserActivity {
+  id          String   @id @default(cuid())
+  userId      String
+  date        DateTime
+  actionCount Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
 }

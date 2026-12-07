@@ -1,35 +1,195 @@
 const {prisma} = require('../prisma');
 
 const at = minutesAgo => new Date(Date.now() - minutesAgo * 60_000);
+const DAY_MS = 86_400_000;
+
+const startOfUtcDay = date =>
+  new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+
+const daysAgo = days => startOfUtcDay(new Date(Date.now() - days * DAY_MS));
 
 // Demo identity: log in with 9999999999 (OTP prints in the server console).
 const USERS = [
-  {phoneNumber: '919999999999', name: 'You'},
-  {phoneNumber: '918888888881', name: 'Aarav Mehta'},
-  {phoneNumber: '918888888882', name: 'Diya Sharma'},
-  {phoneNumber: '918888888883', name: 'Riya Nair'},
+  {key: 'me', phoneNumber: '919999999999', name: 'Rohan Kapoor'},
+  {key: 'aarav', phoneNumber: '918888888881', name: 'Aarav Mehta'},
+  {key: 'diya', phoneNumber: '918888888882', name: 'Diya Sharma'},
+  {key: 'riya', phoneNumber: '918888888883', name: 'Riya Nair'},
 ];
 
-async function main() {
-  if ((await prisma.thread.count()) > 0) {
-    console.log('Seed skipped: database already contains threads.');
-    return;
-  }
+// Deliberately uneven: the grid should show quiet days, warm days and hot days.
+const ACTIVITY_PATTERN = [
+  4, 2, 0, 5, 1, 3, 0, 2, 5, 4, 1, 0, 3, 2, 4, 1, 5, 0, 2, 3, 4, 1, 0, 5, 2, 3,
+  1, 4, 0, 2, 5, 3, 1, 4, 2,
+];
 
+const POSTS = [
+  {
+    id: 'seed-post-01',
+    author: 'me',
+    type: 'TEXT',
+    hoursAgo: 1,
+    content:
+      'Shipped our first Android build to 120 beta users from the VIT campus. Crash-free rate is already 99.2%.',
+  },
+  {
+    id: 'seed-post-02',
+    author: 'aarav',
+    type: 'MILESTONE',
+    hoursAgo: 3,
+    content:
+      'Milestone: Projectile crossed 1,000 daily active students across six campuses.',
+  },
+  {
+    id: 'seed-post-03',
+    author: 'diya',
+    type: 'TEXT',
+    hoursAgo: 5,
+    content:
+      "Anyone in Bengaluru this Saturday? We're hosting a founder coffee at Church Street at 11 AM. Two seats left.",
+  },
+  {
+    id: 'seed-post-04',
+    author: 'me',
+    type: 'TEXT',
+    hoursAgo: 8,
+    content:
+      'Our pitch deck finally has real numbers. TAM is 4,000 students, not 40,000.',
+  },
+  {
+    id: 'seed-post-05',
+    author: 'riya',
+    type: 'TEXT',
+    hoursAgo: 12,
+    content:
+      'Recruiting two React Native interns for the summer. Stipend ₹25k/month, remote-first. Portfolio beats DSA rounds for us.',
+  },
+  {
+    id: 'seed-post-06',
+    author: 'diya',
+    type: 'TEXT',
+    hoursAgo: 16,
+    content:
+      'Fixed the onboarding drop-off. Completion is up from 41% to 68% in one week. Small wins.',
+  },
+  {
+    id: 'seed-post-07',
+    author: 'aarav',
+    type: 'TEXT',
+    hoursAgo: 20,
+    content:
+      'Reminder: Startup India registration closes on the 15th. Happy to walk anyone through the form after class.',
+  },
+  {
+    id: 'seed-post-08',
+    author: 'riya',
+    type: 'MILESTONE',
+    hoursAgo: 26,
+    content:
+      "Milestone: we won the campus round of the Smart India Hackathon. The demo crashed twice, then didn't.",
+  },
+  {
+    id: 'seed-post-09',
+    author: 'me',
+    type: 'TEXT',
+    hoursAgo: 31,
+    content:
+      'The 2 AM mess food is undefeated. Productivity hack or health hazard, you decide.',
+  },
+  {
+    id: 'seed-post-10',
+    author: 'aarav',
+    type: 'TEXT',
+    hoursAgo: 38,
+    content:
+      'Looking for a React Native dev who has actually shipped to the Play Store. DM me, this is for a paid gig.',
+  },
+  {
+    id: 'seed-post-11',
+    author: 'riya',
+    type: 'IMAGE',
+    hoursAgo: 46,
+    content:
+      'Demo day at IIT Delhi was wild. Three VCs, one working prototype, zero slides.',
+  },
+  {
+    id: 'seed-post-12',
+    author: 'diya',
+    type: 'TEXT',
+    hoursAgo: 52,
+    content:
+      "Standups move to 9:30 AM from Monday. Reply with a coffee emoji if you're in.",
+  },
+  {
+    id: 'seed-post-13',
+    author: 'aarav',
+    type: 'TEXT',
+    hoursAgo: 60,
+    content:
+      'A cold email got us a call with a Sequoia scout. Proof that 47 follow-ups is not too many.',
+  },
+  {
+    id: 'seed-post-14',
+    author: 'me',
+    type: 'TEXT',
+    hoursAgo: 70,
+    content:
+      "Reading 'The Psychology of Money' with the team. Half of us now have an emergency fund.",
+  },
+  {
+    id: 'seed-post-15',
+    author: 'diya',
+    type: 'TEXT',
+    hoursAgo: 80,
+    content:
+      'Campus hiring tip: code reviews beat DSA rounds for early-stage teams every single time.',
+  },
+  {
+    id: 'seed-post-16',
+    author: 'riya',
+    type: 'MILESTONE',
+    hoursAgo: 92,
+    content:
+      'Milestone: 10,000 messages sent on Projectile this week. The group chats are alive.',
+  },
+  {
+    id: 'seed-post-17',
+    author: 'me',
+    type: 'TEXT',
+    hoursAgo: 104,
+    content:
+      'Anyone selling a used 24-inch monitor in Pune? 1080p is fine, will pick up this weekend.',
+  },
+  {
+    id: 'seed-post-18',
+    author: 'aarav',
+    type: 'TEXT',
+    hoursAgo: 118,
+    content:
+      'Our first paid customer renewed today. ₹499/month, but it means everything.',
+  },
+];
+
+async function upsertUsers() {
   const users = {};
   for (const user of USERS) {
-    users[user.name] = await prisma.user.upsert({
+    users[user.key] = await prisma.user.upsert({
       where: {phoneNumber: user.phoneNumber},
-      create: user,
+      create: {phoneNumber: user.phoneNumber, name: user.name},
       update: {name: user.name},
     });
   }
-  const {
-    You: me,
-    'Aarav Mehta': aarav,
-    'Diya Sharma': diya,
-    'Riya Nair': riya,
-  } = users;
+  return users;
+}
+
+async function seedChats(users) {
+  if ((await prisma.thread.count()) > 0) {
+    console.log('Chat seed skipped: database already contains threads.');
+    return;
+  }
+
+  const {me, aarav, diya, riya} = users;
 
   await prisma.thread.create({
     data: {
@@ -51,7 +211,7 @@ async function main() {
           },
           {
             senderId: me.id,
-            text: 'On my way, five minutes late 🙃',
+            text: 'On my way, five minutes late',
             status: 'READ',
             createdAt: at(4410),
           },
@@ -121,7 +281,7 @@ async function main() {
     data: {
       id: 'seed-campus-gossip',
       isGroup: true,
-      name: 'Campus Gossip 🗣️',
+      name: 'Campus Gossip',
       category: 'college',
       lastMessageAt: at(12),
       members: {
@@ -152,7 +312,51 @@ async function main() {
     },
   });
 
-  console.log('Seeded demo users and 3 threads. Log in as 919999999999.');
+  console.log('Seeded 3 demo threads.');
+}
+
+async function seedActivity(user) {
+  for (let offset = 0; offset < ACTIVITY_PATTERN.length; offset += 1) {
+    const date = daysAgo(offset);
+    const actionCount = ACTIVITY_PATTERN[offset];
+    await prisma.userActivity.upsert({
+      where: {userId_date: {userId: user.id, date}},
+      create: {userId: user.id, date, actionCount},
+      update: {actionCount},
+    });
+  }
+  console.log('Seeded 35 days of activity for', user.name);
+}
+
+async function seedPosts(users) {
+  for (const post of POSTS) {
+    const author = users[post.author];
+    const createdAt = new Date(Date.now() - post.hoursAgo * 3_600_000);
+    await prisma.post.upsert({
+      where: {id: post.id},
+      create: {
+        id: post.id,
+        authorId: author.id,
+        content: post.content,
+        type: post.type,
+        createdAt,
+      },
+      update: {
+        authorId: author.id,
+        content: post.content,
+        type: post.type,
+      },
+    });
+  }
+  console.log('Seeded', POSTS.length, 'feed posts.');
+}
+
+async function main() {
+  const users = await upsertUsers();
+  await seedChats(users);
+  await seedActivity(users.me);
+  await seedPosts(users);
+  console.log('Seed complete. Log in as 919999999999.');
 }
 
 main()
