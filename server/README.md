@@ -26,6 +26,9 @@ Demo login: phone `919999999999` (the 6-digit OTP is printed in the server conso
 | POST | `/auth/verify-otp` | `{ "phoneNumber", "otp" }` → `{ token, user }` |
 | GET | `/threads` | `Authorization: Bearer <token>` |
 | GET | `/threads/:id/messages` | `Authorization: Bearer <token>` |
+| GET | `/api/posts` | Feed with author names, newest first |
+| POST | `/api/posts` | `{ "content": "...", "type?": "TEXT" \| "MILESTONE" \| "IMAGE" }` |
+| GET | `/api/streaks` | Last 35 days of activity for the current user |
 
 Phones are normalized to digits only (spaces, `+`, `-`, `(`, `)` removed). OTPs expire after 5 minutes and live in memory, so they reset when the server restarts.
 
