@@ -45,6 +45,10 @@ function registerSocketHandlers(io) {
       try {
         const threadId = payload?.threadId;
         const text = String(payload?.text ?? '').trim();
+        const replyToId =
+          typeof payload?.replyToId === 'string'
+            ? payload.replyToId
+            : undefined;
         if (!threadId || !text) {
           return ack?.({error: 'threadId and text are required.'});
         }
@@ -56,7 +60,7 @@ function registerSocketHandlers(io) {
         }
 
         const message = await prisma.message.create({
-          data: {threadId, senderId: userId, text},
+          data: {threadId, senderId: userId, text, replyToId},
         });
         await prisma.thread.update({
           where: {id: threadId},

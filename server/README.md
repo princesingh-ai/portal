@@ -36,7 +36,7 @@ Connect with `auth: { token }` (or an `Authorization: Bearer <token>` header).
 | Event (client → server) | Payload | Server emits |
 | --- | --- | --- |
 | `join_threads` | none | ack `{ threadIds }` |
-| `send_message` | `{ threadId, text }` | `new_message`, `message_status` to `thread:<id>` (ack `{ message }`) |
+| `send_message` | `{ threadId, text, replyToId? }` | `new_message`, `message_status` to `thread:<id>` (ack `{ message }`) |
 | `mark_read` | `{ threadId }` | `messages_read` to `thread:<id>` (ack `{ ok, count }`) |
 
 Android emulator: use `http://10.0.2.2:3000` instead of `localhost`.

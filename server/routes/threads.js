@@ -15,7 +15,9 @@ router.get('/', async (req, res) => {
       thread: {
         include: {
           members: {
-            include: {user: {select: {id: true, name: true, phoneNumber: true}}},
+            include: {
+              user: {select: {id: true, name: true, phoneNumber: true}},
+            },
           },
           messages: {orderBy: {createdAt: 'desc'}, take: 1},
         },
@@ -29,7 +31,11 @@ router.get('/', async (req, res) => {
       ? []
       : await prisma.message.groupBy({
           by: ['threadId'],
-          where: {threadId: {in: threadIds}, senderId: {not: userId}, status: {not: 'READ'}},
+          where: {
+            threadId: {in: threadIds},
+            senderId: {not: userId},
+            status: {not: 'READ'},
+          },
           _count: {_all: true},
         });
   const unreadByThread = new Map(
@@ -42,11 +48,15 @@ router.get('/', async (req, res) => {
       name: thread.name,
       avatarUrl: null,
       isGroup: thread.isGroup,
+      category: thread.category,
       lastMessageAt: thread.lastMessageAt,
       unreadCount: unreadByThread.get(thread.id) ?? 0,
       membersCount: thread.members.length,
       members: Object.fromEntries(
-        thread.members.map(({user}) => [user.id, user.name ?? user.phoneNumber]),
+        thread.members.map(({user}) => [
+          user.id,
+          user.name ?? user.phoneNumber,
+        ]),
       ),
       lastMessage: thread.messages[0] ?? null,
     }))

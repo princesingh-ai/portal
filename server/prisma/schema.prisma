@@ -28,6 +28,7 @@ model Thread {
   id            String   @id @default(cuid())
   isGroup       Boolean  @default(false)
   name          String?
+  category      String   @default("team")
   lastMessageAt DateTime @default(now())
   createdAt     DateTime @default(now())
 
@@ -54,6 +55,7 @@ model Message {
   senderId  String
   text      String
   status    MessageStatus @default(SENT)
+  replyToId String?
   createdAt DateTime      @default(now())
 
   thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
