@@ -11,10 +11,7 @@ const router = express.Router();
 const otps = new Map();
 const OTP_TTL_MS = 5 * 60 * 1000;
 
-const normalizePhone = value =>
-  String(value ?? '')
-    .replace(/[\s()-]/g, '')
-    .trim();
+const normalizePhone = value => String(value ?? '').replace(/\D/g, '');
 
 router.post('/request-otp', (req, res) => {
   const phoneNumber = normalizePhone(req.body?.phoneNumber);

@@ -11,3 +11,9 @@ export type ChatStackParamList = {
   ChatList: undefined;
   ChatDetail: {threadId: string};
 };
+
+/** Signed-out stack: phone number, then the OTP code. */
+export type AuthStackParamList = {
+  Login: undefined;
+  Otp: undefined;
+};

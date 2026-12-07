@@ -29,6 +29,7 @@ import {
   type ReplyPreview,
 } from '../components/ChatMessageBubble';
 import type {ChatStackParamList} from '../navigation/types';
+import {useAuthStore} from '../store/useAuthStore';
 import {useChatStore, useThread} from '../store/useChatStore';
 import {
   colors,
@@ -38,9 +39,8 @@ import {
   spacing,
   type as fontSizes,
 } from '../theme';
-import {ME} from '../types';
-import type {Message} from '../types';
 import {dayKey, formatDateDivider} from '../utils/time';
+import type {Message} from '../types';
 
 /** Rows are flattened so date dividers can live in the same FlashList. */
 type Row =
@@ -76,8 +76,10 @@ export function ChatDetailScreen({
 }: NativeStackScreenProps<ChatStackParamList, 'ChatDetail'>) {
   const {threadId} = route.params;
   const thread = useThread(threadId);
+  const myUserId = useAuthStore(state => state.user?.id ?? '');
   const lastSentId = useChatStore(state => state.lastSentId);
   const sendMessage = useChatStore(state => state.sendMessage);
+  const fetchMessages = useChatStore(state => state.fetchMessages);
   const reactToMessage = useChatStore(state => state.reactToMessage);
   const markRead = useChatStore(state => state.markRead);
   const insets = useSafeAreaInsets();
@@ -94,7 +96,8 @@ export function ChatDetailScreen({
 
   useEffect(() => {
     markRead(threadId);
-  }, [markRead, threadId]);
+    fetchMessages(threadId);
+  }, [fetchMessages, markRead, threadId]);
 
   // A different conversation should never inherit reply/picker state.
   useEffect(() => {
@@ -157,7 +160,7 @@ export function ChatDetailScreen({
           next.timestamp - message.timestamp <= GROUP_WINDOW,
       );
 
-      const mine = message.senderId === ME;
+      const mine = message.senderId === myUserId;
       const showSender = thread.isGroup && !mine && !groupTop;
 
       const quoted = message.replyToId
@@ -166,7 +169,7 @@ export function ChatDetailScreen({
       const replyTo: ReplyPreview | null = quoted
         ? {
             name:
-              quoted.senderId === ME
+              quoted.senderId === myUserId
                 ? 'You'
                 : thread.members[quoted.senderId] ?? 'Member',
             text: quoted.text || (quoted.mediaUrl ? 'Photo' : ''),
@@ -186,7 +189,7 @@ export function ChatDetailScreen({
     });
 
     return chronological.reverse();
-  }, [thread]);
+  }, [myUserId, thread]);
 
   const newestId = thread?.messages[thread.messages.length - 1]?.id ?? null;
 
@@ -254,7 +257,7 @@ export function ChatDetailScreen({
       ) : (
         <ChatMessageBubble
           message={item.message}
-          mine={item.message.senderId === ME}
+          mine={item.message.senderId === myUserId}
           senderName={item.senderName}
           groupTop={item.groupTop}
           groupBottom={item.groupBottom}
@@ -266,16 +269,23 @@ export function ChatDetailScreen({
           onReact={handleReact}
         />
       ),
-    [handleReact, handleReply, lastSentId, pickerForId, togglePicker],
+    [handleReact, handleReply, lastSentId, myUserId, pickerForId, togglePicker],
   );
 
-  const handleSend = useCallback(() => {
-    if (!draft.trim()) {
+  const handleSend = useCallback(async () => {
+    const body = draft.trim();
+    if (!body) {
       return;
     }
-    sendMessage(threadId, draft, replyingTo?.id);
+    const replyToId = replyingTo?.id;
     setDraft('');
     setReplyingTo(null);
+    const sent = await sendMessage(threadId, body, replyToId);
+    if (!sent) {
+      // Keep the user's text so a failed send never loses it.
+      setDraft(body);
+      setReplyingTo(replyingTo ?? null);
+    }
   }, [draft, replyingTo, sendMessage, threadId]);
 
   if (!thread) {
@@ -284,7 +294,7 @@ export function ChatDetailScreen({
 
   const subtitle = thread.isGroup ? `${thread.membersCount} members` : 'online';
   const replyName = replyingTo
-    ? replyingTo.senderId === ME
+    ? replyingTo.senderId === myUserId
       ? 'You'
       : thread.members[replyingTo.senderId] ?? 'Member'
     : '';

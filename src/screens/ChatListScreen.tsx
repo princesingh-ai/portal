@@ -1,5 +1,6 @@
-import React, {memo, useCallback, useMemo, useState} from 'react';
+import React, {memo, useCallback, useEffect, useMemo, useState} from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {Avatar, AvatarStack} from '../components/Avatar';
 import type {ChatStackParamList} from '../navigation/types';
+import {useAuthStore} from '../store/useAuthStore';
 import {useChatStore} from '../store/useChatStore';
 import {colors, layout, radii, spacing, type as fontSizes} from '../theme';
 import type {ChatFilter, ChatThread} from '../types';
@@ -82,11 +84,22 @@ export function ChatListScreen({
   navigation,
 }: NativeStackScreenProps<ChatStackParamList, 'ChatList'>) {
   const insets = useSafeAreaInsets();
+  const userId = useAuthStore(state => state.user?.id ?? null);
   const threads = useChatStore(state => state.threads);
   const setActiveThread = useChatStore(state => state.setActiveThread);
+  const fetchThreads = useChatStore(state => state.fetchThreads);
+  const loadingThreads = useChatStore(state => state.loadingThreads);
+  const connectionStatus = useChatStore(state => state.connectionStatus);
+  const error = useChatStore(state => state.error);
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ChatFilter>('all');
+
+  useEffect(() => {
+    if (userId) {
+      fetchThreads(userId);
+    }
+  }, [fetchThreads, userId]);
 
   const openThread = useCallback(
     (threadId: string) => {
@@ -185,6 +198,22 @@ export function ChatListScreen({
         </ScrollView>
       </View>
 
+      {connectionStatus !== 'connected' ? (
+        <View style={styles.offlineBar}>
+          <View
+            style={[
+              styles.offlineDot,
+              connectionStatus === 'connecting' && styles.offlineDotWaiting,
+            ]}
+          />
+          <Text style={styles.offlineText}>
+            {connectionStatus === 'connecting'
+              ? 'Connecting to chat…'
+              : 'Offline — reconnecting…'}
+          </Text>
+        </View>
+      ) : null}
+
       <FlashList
         data={visibleThreads}
         renderItem={renderItem}
@@ -197,7 +226,14 @@ export function ChatListScreen({
         }}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>No chats match that filter.</Text>
+            {loadingThreads ? (
+              <ActivityIndicator color={colors.accentPrimary} />
+            ) : null}
+            <Text style={styles.emptyText}>
+              {loadingThreads
+                ? 'Loading chats…'
+                : error ?? 'No chats match that filter.'}
+            </Text>
           </View>
         }
       />
@@ -341,9 +377,35 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.onAccent,
   },
+  offlineBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: layout.screenPadding,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  offlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.danger,
+  },
+  offlineDotWaiting: {
+    backgroundColor: colors.accentLight,
+  },
+  offlineText: {
+    flex: 1,
+    fontSize: fontSizes.xs,
+    color: colors.textSecondary,
+  },
   empty: {
     paddingTop: spacing.xxl,
     alignItems: 'center',
+    gap: spacing.sm,
   },
   emptyText: {
     fontSize: fontSizes.sm,
