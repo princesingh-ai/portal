@@ -37,7 +37,7 @@ export interface ChatThread {
 /** The signed-in user returned by the backend. */
 export interface SessionUser {
   id: string;
-  phoneNumber: string;
+  email: string;
   name: string | null;
   avatarUrl: string | null;
 }
@@ -74,23 +74,34 @@ export interface UserActivity {
 
 export type RoomCategory = 'campus' | 'startups' | 'tech';
 
-/** Person inside a live audio room. */
-export interface User {
+export interface RoomHost {
   id: string;
   name: string;
   avatarUrl: string | null;
-  isSpeaking: boolean;
-  isMuted: boolean;
 }
 
-/** Clubhouse-style audio room. Audio is simulated for the demo. */
+/** Live audio room as returned by GET /api/rooms. */
 export interface Room {
   id: string;
   title: string;
   topic: string;
-  host: User;
-  speakers: User[];
-  listeners: User[];
+  hostId: string;
+  host: RoomHost;
   isLive: boolean;
+  listenersCount: number;
   category: RoomCategory;
+}
+
+export interface ProfileBadge {
+  id: string;
+  label: string;
+}
+
+/** Payload of GET /api/me. */
+export interface Profile {
+  user: SessionUser;
+  totalPosts: number;
+  currentStreak: number;
+  totalActions: number;
+  badges: ProfileBadge[];
 }

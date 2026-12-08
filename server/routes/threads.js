@@ -16,7 +16,7 @@ router.get('/', async (req, res) => {
         include: {
           members: {
             include: {
-              user: {select: {id: true, name: true, phoneNumber: true}},
+              user: {select: {id: true, name: true, email: true}},
             },
           },
           messages: {orderBy: {createdAt: 'desc'}, take: 1},
@@ -53,10 +53,7 @@ router.get('/', async (req, res) => {
       unreadCount: unreadByThread.get(thread.id) ?? 0,
       membersCount: thread.members.length,
       members: Object.fromEntries(
-        thread.members.map(({user}) => [
-          user.id,
-          user.name ?? user.phoneNumber,
-        ]),
+        thread.members.map(({user}) => [user.id, user.name ?? user.email]),
       ),
       lastMessage: thread.messages[0] ?? null,
     }))

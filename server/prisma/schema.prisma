@@ -20,16 +20,17 @@ enum PostType {
 }
 
 model User {
-  id          String   @id @default(cuid())
-  phoneNumber String   @unique
-  name        String?
-  avatarUrl   String?
-  createdAt   DateTime @default(now())
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
 
-  memberships ThreadMember[]
-  messages    Message[]
-  posts       Post[]
-  activities  UserActivity[]
+  memberships  ThreadMember[]
+  messages     Message[]
+  posts        Post[]
+  activities   UserActivity[]
+  hostedRooms  Room[]
 }
 
 model Thread {
@@ -94,4 +95,19 @@ model UserActivity {
 
   @@unique([userId, date])
   @@index([userId, date])
+}
+
+model Room {
+  id             String   @id @default(cuid())
+  title          String
+  topic          String
+  hostId         String
+  isLive         Boolean  @default(true)
+  listenersCount Int      @default(0)
+  category       String   @default("campus")
+  createdAt      DateTime @default(now())
+
+  host User @relation(fields: [hostId], references: [id], onDelete: Cascade)
+
+  @@index([isLive, listenersCount])
 }

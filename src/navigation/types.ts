@@ -18,7 +18,7 @@ export type RoomsStackParamList = {
   LiveRoom: {roomId: string};
 };
 
-/** Signed-out stack: phone number, then the OTP code. */
+/** Signed-out stack: email address, then the OTP code. */
 export type AuthStackParamList = {
   Login: undefined;
   Otp: undefined;

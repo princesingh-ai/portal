@@ -16,11 +16,11 @@ const startOfUtcDay = date =>
 
 const authorInclude = {
   author: {
-    select: {id: true, name: true, avatarUrl: true, phoneNumber: true},
+    select: {id: true, name: true, avatarUrl: true},
   },
 };
 
-/** Keep the API shape flat enough for the cards, without leaking phone numbers. */
+/** Keep the API shape flat enough for the cards, without leaking private fields. */
 const serializePost = post => ({
   id: post.id,
   authorId: post.authorId,
@@ -91,6 +91,66 @@ router.get('/streaks', async (req, res) => {
   });
 
   res.json(days);
+});
+
+router.get('/me', async (req, res) => {
+  const userId = req.user.id;
+  const [user, totalPosts, activities] = await Promise.all([
+    prisma.user.findUnique({
+      where: {id: userId},
+      select: {id: true, email: true, name: true, avatarUrl: true},
+    }),
+    prisma.post.count({where: {authorId: userId}}),
+    prisma.userActivity.findMany({
+      where: {userId, actionCount: {gt: 0}},
+      orderBy: {date: 'desc'},
+      take: 366,
+    }),
+  ]);
+
+  if (!user) {
+    return res.status(404).json({error: 'User not found.'});
+  }
+
+  const activeDays = new Set(
+    activities.map(row => row.date.toISOString().slice(0, 10)),
+  );
+  const keyOf = date => date.toISOString().slice(0, 10);
+  const today = startOfUtcDay(new Date());
+
+  // A streak survives until today ends, so a quiet morning is not a reset.
+  let cursor = activeDays.has(keyOf(today))
+    ? today
+    : new Date(today.getTime() - DAY_MS);
+  let currentStreak = 0;
+  while (activeDays.has(keyOf(cursor))) {
+    currentStreak += 1;
+    cursor = new Date(cursor.getTime() - DAY_MS);
+  }
+
+  const totalActions = activities.reduce(
+    (sum, row) => sum + row.actionCount,
+    0,
+  );
+
+  const badges = [];
+  if (totalPosts >= 1) {
+    badges.push({id: 'first-post', label: 'First Post'});
+  }
+  if (totalPosts >= 10) {
+    badges.push({id: 'prolific', label: 'Prolific'});
+  }
+  if (currentStreak >= 7) {
+    badges.push({id: 'week-warrior', label: 'Week Warrior'});
+  }
+  if (currentStreak >= 30) {
+    badges.push({id: 'month-strong', label: 'Month Strong'});
+  }
+  if (totalActions >= 100) {
+    badges.push({id: 'centurion', label: 'Centurion'});
+  }
+
+  res.json({user, totalPosts, currentStreak, totalActions, badges});
 });
 
 module.exports = router;

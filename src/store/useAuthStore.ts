@@ -20,12 +20,12 @@ type AuthState = {
   error: string | null;
   token: string | null;
   user: SessionUser | null;
-  /** Phone number between "send OTP" and "verify OTP". */
-  pendingPhone: string | null;
+  /** Email between "send OTP" and "verify OTP". */
+  pendingEmail: string | null;
   hydrate: () => Promise<void>;
-  requestOtp: (phoneNumber: string) => Promise<boolean>;
+  requestOtp: (email: string) => Promise<boolean>;
   verifyOtp: (otp: string) => Promise<boolean>;
-  changePhone: () => void;
+  changeEmail: () => void;
   clearError: () => void;
   signOut: () => Promise<void>;
 };
@@ -36,7 +36,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   error: null,
   token: null,
   user: null,
-  pendingPhone: null,
+  pendingEmail: null,
 
   hydrate: async () => {
     try {
@@ -53,11 +53,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  requestOtp: async phoneNumber => {
+  requestOtp: async email => {
     set({busy: true, error: null});
     try {
-      await apiRequestOtp(phoneNumber);
-      set({pendingPhone: phoneNumber, busy: false});
+      await apiRequestOtp(email);
+      set({pendingEmail: email, busy: false});
       return true;
     } catch (error) {
       set({busy: false, error: messageOf(error)});
@@ -66,21 +66,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   verifyOtp: async otp => {
-    const pendingPhone = get().pendingPhone;
-    if (!pendingPhone) {
-      set({error: 'Enter your phone number again.'});
+    const pendingEmail = get().pendingEmail;
+    if (!pendingEmail) {
+      set({error: 'Enter your email address again.'});
       return false;
     }
 
     set({busy: true, error: null});
     try {
-      const session = await apiVerifyOtp(pendingPhone, otp);
+      const session = await apiVerifyOtp(pendingEmail, otp);
       setAuthToken(session.token);
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(session));
       set({
         token: session.token,
         user: session.user,
-        pendingPhone: null,
+        pendingEmail: null,
         busy: false,
       });
       return true;
@@ -90,12 +90,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  changePhone: () => set({pendingPhone: null, error: null}),
+  changeEmail: () => set({pendingEmail: null, error: null}),
   clearError: () => set({error: null}),
 
   signOut: async () => {
     setAuthToken(null);
     await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
-    set({token: null, user: null, pendingPhone: null, error: null});
+    set({token: null, user: null, pendingEmail: null, error: null});
   },
 }));

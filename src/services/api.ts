@@ -5,6 +5,9 @@ import type {
   ChatThread,
   Message,
   MessageStatus,
+  Profile,
+  Room,
+  RoomCategory,
   SessionUser,
 } from '../types';
 
@@ -71,17 +74,37 @@ async function request<T>(
   return data as T;
 }
 
-export const requestOtp = (phoneNumber: string) =>
-  request<{ok: true}>('/auth/request-otp', {
+export const requestOtp = (email: string) =>
+  request<{ok: true}>('/api/auth/request-otp', {
     method: 'POST',
-    body: {phoneNumber},
+    body: {email},
   });
 
-export const verifyOtp = (phoneNumber: string, otp: string) =>
-  request<{token: string; user: SessionUser}>('/auth/verify-otp', {
+export const verifyOtp = (email: string, otp: string) =>
+  request<{token: string; user: SessionUser}>('/api/auth/verify-otp', {
     method: 'POST',
-    body: {phoneNumber, otp},
+    body: {email, otp},
   });
+
+export const getMe = () => request<Profile>('/api/me');
+
+const ROOM_CATEGORIES: RoomCategory[] = ['campus', 'startups', 'tech'];
+
+/** The API sends a plain string; keep the UI on the known categories. */
+type ApiRoom = Omit<Room, 'category'> & {category: string};
+
+const mapRoom = (room: ApiRoom): Room => ({
+  ...room,
+  category: ROOM_CATEGORIES.includes(room.category as RoomCategory)
+    ? (room.category as RoomCategory)
+    : 'campus',
+});
+
+export const getRooms = () =>
+  request<ApiRoom[]>('/api/rooms').then(rooms => rooms.map(mapRoom));
+
+export const joinRoom = (roomId: string) =>
+  request<ApiRoom>(`/api/rooms/${roomId}/join`, {method: 'POST'}).then(mapRoom);
 
 export const getThreads = () => request<ApiThread[]>('/threads');
 

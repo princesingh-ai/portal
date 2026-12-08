@@ -10,12 +10,12 @@ const startOfUtcDay = date =>
 
 const daysAgo = days => startOfUtcDay(new Date(Date.now() - days * DAY_MS));
 
-// Demo identity: log in with 9999999999 (OTP prints in the server console).
+// Demo identity: log in with demo@prabodh.app (OTP prints in the server console).
 const USERS = [
-  {key: 'me', phoneNumber: '919999999999', name: 'Rohan Kapoor'},
-  {key: 'aarav', phoneNumber: '918888888881', name: 'Aarav Mehta'},
-  {key: 'diya', phoneNumber: '918888888882', name: 'Diya Sharma'},
-  {key: 'riya', phoneNumber: '918888888883', name: 'Riya Nair'},
+  {key: 'me', email: 'demo@prabodh.app', name: 'Rohan Kapoor'},
+  {key: 'aarav', email: 'aarav@prabodh.app', name: 'Aarav Mehta'},
+  {key: 'diya', email: 'diya@prabodh.app', name: 'Diya Sharma'},
+  {key: 'riya', email: 'riya@prabodh.app', name: 'Riya Nair'},
 ];
 
 // Deliberately uneven: the grid should show quiet days, warm days and hot days.
@@ -175,8 +175,8 @@ async function upsertUsers() {
   const users = {};
   for (const user of USERS) {
     users[user.key] = await prisma.user.upsert({
-      where: {phoneNumber: user.phoneNumber},
-      create: {phoneNumber: user.phoneNumber, name: user.name},
+      where: {email: user.email},
+      create: {email: user.email, name: user.name},
       update: {name: user.name},
     });
   }
@@ -351,12 +351,80 @@ async function seedPosts(users) {
   console.log('Seeded', POSTS.length, 'feed posts.');
 }
 
+const ROOMS = [
+  {
+    id: 'seed-room-campus-gossip',
+    title: 'Campus Gossip Hour 🗣️',
+    topic: 'Fest passes, hostel tea and who is DJing tonight',
+    host: 'riya',
+    category: 'campus',
+    listenersCount: 6,
+  },
+  {
+    id: 'seed-room-pitch-roast',
+    title: 'Pitch Deck Roast',
+    topic: 'Bring your slides, leave your ego',
+    host: 'aarav',
+    category: 'startups',
+    listenersCount: 5,
+  },
+  {
+    id: 'seed-room-late-night-coding',
+    title: 'Late Night Coding',
+    topic: 'Shipping the last feature before sunrise',
+    host: 'diya',
+    category: 'tech',
+    listenersCount: 4,
+  },
+  {
+    id: 'seed-room-dsa-doubt-dump',
+    title: 'DSA Doubt Dump',
+    topic: 'Graphs, DP and last-minute panic',
+    host: 'diya',
+    category: 'campus',
+    listenersCount: 3,
+  },
+  {
+    id: 'seed-room-founder-coffee',
+    title: 'Founder Coffee: Bengaluru',
+    topic: 'Cold emails, warm filter coffee',
+    host: 'riya',
+    category: 'startups',
+    listenersCount: 5,
+  },
+];
+
+async function seedRooms(users) {
+  for (const room of ROOMS) {
+    await prisma.room.upsert({
+      where: {id: room.id},
+      create: {
+        id: room.id,
+        title: room.title,
+        topic: room.topic,
+        category: room.category,
+        listenersCount: room.listenersCount,
+        hostId: users[room.host].id,
+      },
+      update: {
+        title: room.title,
+        topic: room.topic,
+        category: room.category,
+        hostId: users[room.host].id,
+        isLive: true,
+      },
+    });
+  }
+  console.log('Seeded', ROOMS.length, 'live rooms.');
+}
+
 async function main() {
   const users = await upsertUsers();
   await seedChats(users);
   await seedActivity(users.me);
   await seedPosts(users);
-  console.log('Seed complete. Log in as 919999999999.');
+  await seedRooms(users);
+  console.log('Seed complete. Log in as demo@prabodh.app.');
 }
 
 main()

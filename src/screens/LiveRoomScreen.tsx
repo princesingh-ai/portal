@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect} from 'react';
 import {
   Alert,
   Pressable,
@@ -13,11 +13,9 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {
-  cancelAnimation,
   SlideInDown,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -27,11 +25,8 @@ import {Avatar} from '../components/Avatar';
 import type {RoomsStackParamList} from '../navigation/types';
 import {useRoom, useRoomStore} from '../store/useRoomStore';
 import {colors, layout, radii, shadow, spacing, type} from '../theme';
-import type {User} from '../types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-
-const JOIN_NAMES = ['Sara', 'Dev', 'Mira', 'Arjun', 'Tara', 'Nikhil'];
 
 const DOCK_REACTIONS: {icon: IconName; label: string}[] = [
   {icon: 'sparkles-outline', label: 'Send sparkles'},
@@ -40,127 +35,6 @@ const DOCK_REACTIONS: {icon: IconName; label: string}[] = [
   {icon: 'person-outline', label: 'See everyone in the room'},
   {icon: 'heart-outline', label: 'Send a heart'},
 ];
-
-type SpeakingAvatarProps = {
-  person: User;
-  size: number;
-};
-
-function SpeakingAvatar({person, size}: SpeakingAvatarProps) {
-  const pulse = useSharedValue(0);
-
-  useEffect(() => {
-    pulse.value = withRepeat(withTiming(1, {duration: 1400}), -1, true);
-    return () => cancelAnimation(pulse);
-  }, [pulse]);
-
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: person.isSpeaking ? 0.12 + 0.14 * (1 - pulse.value) : 0,
-    transform: [{scale: 1 + pulse.value * 0.1}],
-  }));
-
-  return (
-    <View style={[styles.avatarWrap, {width: size + 24, height: size + 24}]}>
-      <Animated.View
-        style={[
-          styles.speakingGlow,
-          {
-            width: size + 14,
-            height: size + 14,
-            borderRadius: (size + 14) / 2,
-          },
-          glowStyle,
-        ]}
-      />
-      <View
-        style={[
-          styles.avatarRing,
-          {
-            width: size + 8,
-            height: size + 8,
-            borderRadius: (size + 8) / 2,
-          },
-          person.isSpeaking && styles.avatarRingSpeaking,
-        ]}>
-        <Avatar name={person.name} url={person.avatarUrl} size={size} />
-      </View>
-      {person.isSpeaking ? (
-        <View style={styles.micBadge}>
-          <Ionicons name="mic" size={10} color={colors.onAccent} />
-        </View>
-      ) : person.isMuted ? (
-        <View style={styles.muteBadge}>
-          <Ionicons name="mic-off" size={10} color={colors.textSecondary} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function ListenerAvatar({person}: {person: User}) {
-  return (
-    <View style={styles.listener}>
-      <View style={styles.listenerAvatarWrap}>
-        <Avatar name={person.name} url={person.avatarUrl} size={48} />
-        {person.isMuted ? (
-          <View style={styles.listenerMute}>
-            <Ionicons name="mic-off" size={9} color={colors.textSecondary} />
-          </View>
-        ) : null}
-      </View>
-      <Text numberOfLines={1} style={styles.listenerName}>
-        {person.name.split(' ')[0]}
-      </Text>
-    </View>
-  );
-}
-
-type ActivityToastProps = {
-  name: string | null;
-  onSayHi: () => void;
-};
-
-function ActivityToast({name, onSayHi}: ActivityToastProps) {
-  const translateY = useSharedValue(24);
-  const opacity = useSharedValue(0);
-
-  useEffect(() => {
-    if (name) {
-      translateY.value = withSpring(0, {
-        damping: 15,
-        stiffness: 170,
-        mass: 0.7,
-      });
-      opacity.value = withTiming(1, {duration: 200});
-    } else {
-      translateY.value = withTiming(16, {duration: 180});
-      opacity.value = withTiming(0, {duration: 180});
-    }
-  }, [name, opacity, translateY]);
-
-  const toastStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{translateY: translateY.value}],
-  }));
-
-  return (
-    <Animated.View
-      pointerEvents={name ? 'auto' : 'none'}
-      style={[styles.toast, toastStyle]}>
-      {name ? <Avatar name={name} size={32} /> : null}
-      <Text numberOfLines={1} style={styles.toastText}>
-        {name ? name + ' just joined Clubhouse' : ''}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Say hi"
-        onPress={onSayHi}
-        style={({pressed}) => [styles.sayHi, pressed && styles.pressed]}>
-        <Text style={styles.sayHiText}>say hi</Text>
-      </Pressable>
-    </Animated.View>
-  );
-}
 
 function DockReaction({icon, label}: {icon: IconName; label: string}) {
   const scale = useSharedValue(1);
@@ -204,61 +78,10 @@ export function LiveRoomScreen({
   const isMuted = useRoomStore(state => state.isMuted);
   const handRaised = useRoomStore(state => state.handRaised);
 
-  const [joiner, setJoiner] = useState<string | null>(null);
-  const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   useEffect(() => {
     joinRoom(roomId);
     return () => leaveRoom();
   }, [joinRoom, leaveRoom, roomId]);
-
-  // Fake a rotating speaker so the stage feels alive; no audio involved.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const state = useRoomStore.getState();
-      const current = state.rooms.find(item => item.id === roomId);
-      if (!current || current.speakers.length === 0) {
-        return;
-      }
-      const activeIndex = current.speakers.findIndex(
-        speaker => speaker.isSpeaking,
-      );
-      const offset =
-        1 +
-        Math.floor(Math.random() * Math.max(1, current.speakers.length - 1));
-      const nextIndex = (activeIndex + offset) % current.speakers.length;
-      state.setSpeakerSpeaking(roomId, current.speakers[nextIndex].id, true);
-    }, 3200);
-
-    return () => clearInterval(interval);
-  }, [roomId]);
-
-  const announceJoin = useCallback(() => {
-    setJoiner(JOIN_NAMES[Math.floor(Math.random() * JOIN_NAMES.length)]);
-    if (dismissTimer.current) {
-      clearTimeout(dismissTimer.current);
-    }
-    dismissTimer.current = setTimeout(() => setJoiner(null), 4200);
-  }, []);
-
-  useEffect(() => {
-    const first = setTimeout(announceJoin, 3200);
-    const loop = setInterval(announceJoin, 10000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(loop);
-      if (dismissTimer.current) {
-        clearTimeout(dismissTimer.current);
-      }
-    };
-  }, [announceJoin]);
-
-  const handleSayHi = useCallback(() => {
-    if (dismissTimer.current) {
-      clearTimeout(dismissTimer.current);
-    }
-    setJoiner(null);
-  }, []);
 
   const handleLeave = useCallback(() => {
     leaveRoom();
@@ -302,8 +125,6 @@ export function LiveRoomScreen({
       </View>
     );
   }
-
-  const attendeeCount = room.speakers.length + room.listeners.length + 1;
 
   return (
     <View style={styles.root}>
@@ -390,41 +211,28 @@ export function LiveRoomScreen({
         </View>
 
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Speakers</Text>
-          <Text style={styles.sectionMeta}>{room.speakers.length}</Text>
+          <Text style={styles.sectionTitle}>In the room</Text>
+          <Text style={styles.sectionMeta}>{room.listenersCount} here</Text>
         </View>
 
-        <View style={styles.speakerGrid}>
-          {room.speakers.map(speaker => (
-            <View key={speaker.id} style={styles.speakerTile}>
-              <SpeakingAvatar person={speaker} size={72} />
-              <Text numberOfLines={1} style={styles.speakerName}>
-                {speaker.name}
-              </Text>
-              <Text style={styles.speakerRole}>
-                {speaker.isSpeaking ? 'speaking' : 'speaker'}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Others in the room</Text>
-          <Text style={styles.sectionMeta}>{attendeeCount} here</Text>
-        </View>
-
-        <View style={styles.listenerGrid}>
-          {room.listeners.map(listener => (
-            <ListenerAvatar key={listener.id} person={listener} />
-          ))}
+        <View style={styles.peopleCard}>
+          <View style={styles.peopleIcon}>
+            <Ionicons name="people" size={22} color={colors.accentPrimary} />
+          </View>
+          <View style={styles.peopleCopy}>
+            <Text style={styles.peopleTitle}>
+              {room.listenersCount} listening now
+            </Text>
+            <Text style={styles.peopleSubtitle}>
+              Pull up a chair. Raise your hand from the menu to take the mic.
+            </Text>
+          </View>
         </View>
       </ScrollView>
 
       <Animated.View
         entering={SlideInDown.springify().damping(18)}
         style={[styles.dockWrap, {paddingBottom: insets.bottom + spacing.sm}]}>
-        <ActivityToast name={joiner} onSayHi={handleSayHi} />
-
         <View style={styles.dock}>
           <BlurView
             style={StyleSheet.absoluteFill}
@@ -633,140 +441,38 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textSecondary,
   },
-  speakerGrid: {
+  peopleCard: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: spacing.xl,
-  },
-  speakerTile: {
-    width: '50%',
     alignItems: 'center',
-  },
-  avatarWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  speakingGlow: {
-    position: 'absolute',
-    borderWidth: 2,
-    borderColor: colors.roomGreen,
-    backgroundColor: colors.roomGreenGlow,
-  },
-  avatarRing: {
-    padding: 4,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarRingSpeaking: {
-    borderColor: colors.roomGreen,
-  },
-  micBadge: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.roomGreen,
-    borderWidth: 2,
-    borderColor: colors.background,
-  },
-  muteBadge: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+    ...shadow.card,
   },
-  speakerName: {
-    maxWidth: 150,
-    marginTop: spacing.sm,
-    fontSize: type.sm,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  speakerRole: {
-    marginTop: 2,
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  listenerGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: spacing.lg,
-  },
-  listener: {
-    width: '25%',
-    alignItems: 'center',
-  },
-  listenerAvatarWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listenerMute: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 17,
-    height: 17,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  listenerName: {
-    marginTop: 5,
-    maxWidth: 66,
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    height: 52,
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.md,
+  peopleIcon: {
+    width: 46,
+    height: 46,
     borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadow.dock,
-  },
-  toastText: {
-    flex: 1,
-    fontSize: type.xs,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  sayHi: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.surfaceHighlight,
   },
-  sayHiText: {
-    fontSize: type.xs,
+  peopleCopy: {
+    flex: 1,
+  },
+  peopleTitle: {
+    fontSize: type.md,
     fontWeight: '800',
-    color: colors.roomBlue,
+    color: colors.textPrimary,
+  },
+  peopleSubtitle: {
+    marginTop: 2,
+    fontSize: type.xs,
+    lineHeight: 16,
+    color: colors.textSecondary,
   },
   dockWrap: {
     position: 'absolute',

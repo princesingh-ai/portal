@@ -10,6 +10,7 @@ import {useSocketSync} from './src/services/useSocketSync';
 import {useAuthStore} from './src/store/useAuthStore';
 import {useChatStore} from './src/store/useChatStore';
 import {useHubStore} from './src/store/useHubStore';
+import {useRoomStore} from './src/store/useRoomStore';
 import {colors, navigationTheme} from './src/theme';
 
 export default function App() {
@@ -18,6 +19,7 @@ export default function App() {
   const hydrate = useAuthStore(state => state.hydrate);
   const resetChats = useChatStore(state => state.reset);
   const resetHub = useHubStore(state => state.reset);
+  const resetRooms = useRoomStore(state => state.reset);
 
   useSocketSync();
 
@@ -30,8 +32,9 @@ export default function App() {
     if (!token) {
       resetChats();
       resetHub();
+      resetRooms();
     }
-  }, [resetChats, resetHub, token]);
+  }, [resetChats, resetHub, resetRooms, token]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
