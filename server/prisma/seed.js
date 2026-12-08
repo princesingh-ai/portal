@@ -1,4 +1,5 @@
 const {prisma} = require('../prisma');
+const {uniqueUsername} = require('../usernames');
 
 const at = minutesAgo => new Date(Date.now() - minutesAgo * 60_000);
 const DAY_MS = 86_400_000;
@@ -12,10 +13,42 @@ const daysAgo = days => startOfUtcDay(new Date(Date.now() - days * DAY_MS));
 
 // Demo identity: log in with demo@prabodh.app (OTP prints in the server console).
 const USERS = [
-  {key: 'me', email: 'demo@prabodh.app', name: 'Rohan Kapoor'},
-  {key: 'aarav', email: 'aarav@prabodh.app', name: 'Aarav Mehta'},
-  {key: 'diya', email: 'diya@prabodh.app', name: 'Diya Sharma'},
-  {key: 'riya', email: 'riya@prabodh.app', name: 'Riya Nair'},
+  {
+    key: 'me',
+    email: 'demo@prabodh.app',
+    name: 'Rohan Kapoor',
+    username: 'rohan_k',
+    bio: 'Building Projectile from a hostel room in Pune. Ships fast, sleeps later.',
+  },
+  {
+    key: 'aarav',
+    email: 'aarav@prabodh.app',
+    name: 'Aarav Mehta',
+    username: 'aarav_m',
+    bio: 'Pitch decks, cold emails and filter coffee. Team Aura.',
+  },
+  {
+    key: 'diya',
+    email: 'diya@prabodh.app',
+    name: 'Diya Sharma',
+    username: 'diya_s',
+    bio: 'Onboarding nerd. Turning drop-offs into daily habits.',
+  },
+  {
+    key: 'riya',
+    email: 'riya@prabodh.app',
+    name: 'Riya Nair',
+    username: 'riya_n',
+    bio: 'Hiring React Native interns. Portfolio over DSA, always.',
+  },
+];
+
+// Accepted friendships and one incoming request make the social screens
+// demoable right after seeding.
+const FRIENDSHIPS = [
+  {requester: 'me', addressee: 'aarav', status: 'ACCEPTED'},
+  {requester: 'riya', addressee: 'me', status: 'ACCEPTED'},
+  {requester: 'diya', addressee: 'me', status: 'PENDING'},
 ];
 
 // Deliberately uneven: the grid should show quiet days, warm days and hot days.
@@ -176,11 +209,51 @@ async function upsertUsers() {
   for (const user of USERS) {
     users[user.key] = await prisma.user.upsert({
       where: {email: user.email},
-      create: {email: user.email, name: user.name},
-      update: {name: user.name},
+      create: {
+        email: user.email,
+        name: user.name,
+        username: user.username,
+        bio: user.bio,
+      },
+      update: {name: user.name, username: user.username, bio: user.bio},
     });
   }
   return users;
+}
+
+/** Backfill handles for accounts created before usernames existed. */
+async function backfillUsernames() {
+  const users = await prisma.user.findMany({
+    where: {username: null},
+    select: {id: true, email: true},
+  });
+  for (const user of users) {
+    const username = await uniqueUsername(prisma, user.email);
+    await prisma.user.update({where: {id: user.id}, data: {username}});
+  }
+  if (users.length > 0) {
+    console.log('Backfilled usernames for', users.length, 'existing users.');
+  }
+}
+
+async function seedFriendships(users) {
+  for (const friendship of FRIENDSHIPS) {
+    await prisma.friendship.upsert({
+      where: {
+        requesterId_addresseeId: {
+          requesterId: users[friendship.requester].id,
+          addresseeId: users[friendship.addressee].id,
+        },
+      },
+      create: {
+        requesterId: users[friendship.requester].id,
+        addresseeId: users[friendship.addressee].id,
+        status: friendship.status,
+      },
+      update: {status: friendship.status},
+    });
+  }
+  console.log('Seeded', FRIENDSHIPS.length, 'friendships.');
 }
 
 async function seedChats(users) {
@@ -420,6 +493,8 @@ async function seedRooms(users) {
 
 async function main() {
   const users = await upsertUsers();
+  await backfillUsernames();
+  await seedFriendships(users);
   await seedChats(users);
   await seedActivity(users.me);
   await seedPosts(users);

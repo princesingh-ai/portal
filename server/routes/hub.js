@@ -98,7 +98,14 @@ router.get('/me', async (req, res) => {
   const [user, totalPosts, activities, team] = await Promise.all([
     prisma.user.findUnique({
       where: {id: userId},
-      select: {id: true, email: true, name: true, avatarUrl: true},
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        username: true,
+        bio: true,
+        avatarUrl: true,
+      },
     }),
     prisma.post.count({where: {authorId: userId}}),
     prisma.userActivity.findMany({
@@ -170,3 +177,4 @@ router.get('/me', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.serializePost = serializePost;
