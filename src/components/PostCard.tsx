@@ -1,5 +1,5 @@
-import React, {memo, useCallback} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {memo, useCallback, useState} from 'react';
+import {Pressable, Share, StyleSheet, Text, View} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {
   useAnimatedStyle,
@@ -9,14 +9,18 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import {colors, layout, radii, shadow, spacing, type} from '../theme';
+import {toast} from '../store/useToastStore';
 import type {Post} from '../types';
 import {formatChatTime} from '../utils/time';
 import {Avatar} from './Avatar';
+import {CommentsSheet} from './CommentsSheet';
 
 type PostCardProps = {
   post: Post;
   liked: boolean;
+  reposted: boolean;
   onToggleLike: (postId: string) => void;
+  onRepost: (postId: string) => Promise<boolean>;
   /** When set, the avatar and name open the author's profile. */
   onPressAuthor?: (authorId: string) => void;
 };
@@ -24,10 +28,14 @@ type PostCardProps = {
 export const PostCard = memo(function PostCard({
   post,
   liked,
+  reposted,
   onToggleLike,
+  onRepost,
   onPressAuthor,
 }: PostCardProps) {
   const heartScale = useSharedValue(1);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentDelta, setCommentDelta] = useState(0);
 
   const heartStyle = useAnimatedStyle(() => ({
     transform: [{scale: heartScale.value}],
@@ -43,9 +51,24 @@ export const PostCard = memo(function PostCard({
     onToggleLike(post.id);
   }, [heartScale, liked, onToggleLike, post.id]);
 
+  const repost = useCallback(async () => {
+    const ok = await onRepost(post.id);
+    if (!ok) {
+      toast('Could not repost. Check your connection.');
+    }
+  }, [onRepost, post.id]);
+
+  const share = useCallback(() => {
+    Share.share({
+      message: `${post.content}\n\nShared from Projectile`,
+    }).catch(() => {});
+  }, [post.content]);
+
   const milestone = post.type === 'MILESTONE';
   const image = post.type === 'IMAGE';
   const timestamp = new Date(post.createdAt).getTime();
+  const commentCount = (post.commentCount ?? 0) + commentDelta;
+  const repostCount = (post.repostCount ?? 0) + (reposted ? 1 : 0);
 
   return (
     <View style={[styles.card, milestone && styles.milestoneCard]}>
@@ -135,23 +158,54 @@ export const PostCard = memo(function PostCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Comment on post"
-          style={styles.action}>
+          onPress={() => setCommentsOpen(true)}
+          style={({pressed}) => [styles.action, pressed && styles.pressed]}>
           <Ionicons
             name="chatbubble-outline"
             size={18}
             color={colors.textSecondary}
           />
-          <Text style={styles.actionText}>Comment</Text>
+          <Text style={styles.actionText}>
+            {commentCount > 0 ? commentCount : 'Comment'}
+          </Text>
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Repost"
-          style={styles.action}>
-          <Ionicons name="repeat" size={19} color={colors.textSecondary} />
-          <Text style={styles.actionText}>Repost</Text>
+          accessibilityLabel={reposted ? 'Reposted' : 'Repost'}
+          accessibilityState={{selected: reposted}}
+          onPress={repost}
+          style={({pressed}) => [styles.action, pressed && styles.pressed]}>
+          <Ionicons
+            name="repeat"
+            size={19}
+            color={reposted ? colors.accentPrimary : colors.textSecondary}
+          />
+          <Text style={[styles.actionText, reposted && styles.repostedText]}>
+            {repostCount > 0 ? repostCount : 'Repost'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Share post"
+          onPress={share}
+          style={({pressed}) => [styles.action, pressed && styles.pressed]}>
+          <Ionicons
+            name="paper-plane-outline"
+            size={18}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.actionText}>Share</Text>
         </Pressable>
       </View>
+
+      <CommentsSheet
+        postId={post.id}
+        visible={commentsOpen}
+        onClose={() => setCommentsOpen(false)}
+        onCommentAdded={() => setCommentDelta(count => count + 1)}
+      />
     </View>
   );
 });
@@ -259,7 +313,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xl,
+    justifyContent: 'space-between',
     marginTop: spacing.lg,
     paddingTop: spacing.md,
     borderTopWidth: 1,
@@ -277,6 +331,9 @@ const styles = StyleSheet.create({
   },
   likedText: {
     color: colors.danger,
+  },
+  repostedText: {
+    color: colors.accentPrimary,
   },
   pressed: {
     opacity: 0.6,

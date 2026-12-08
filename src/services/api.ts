@@ -5,6 +5,7 @@ import type {
   Message,
   MessageStatus,
   Post,
+  PostComment,
   PostType,
   Profile,
   Room,
@@ -132,6 +133,20 @@ export const createPost = (content: string, type: PostType = 'TEXT') =>
   request<Post>('/api/posts', {
     method: 'POST',
     body: {content, type},
+  });
+
+export const getComments = (postId: string) =>
+  request<PostComment[]>(`/api/posts/${postId}/comments`);
+
+export const createComment = (postId: string, content: string) =>
+  request<PostComment>(`/api/posts/${postId}/comments`, {
+    method: 'POST',
+    body: {content},
+  });
+
+export const repostPost = (postId: string) =>
+  request<{repostCount: number}>(`/api/posts/${postId}/repost`, {
+    method: 'POST',
   });
 
 const ROOM_CATEGORIES: RoomCategory[] = ['campus', 'startups', 'tech'];

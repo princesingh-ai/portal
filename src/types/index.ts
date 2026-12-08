@@ -105,6 +105,17 @@ export interface Post {
   author: PostAuthor;
   /** Author name (or a safe fallback) ready to render. */
   authorName: string;
+  commentCount: number;
+  repostCount: number;
+}
+
+export interface PostComment {
+  id: string;
+  postId: string;
+  content: string;
+  createdAt: string;
+  author: PostAuthor;
+  authorName: string;
 }
 
 /** One day in the 35-day streak grid. */

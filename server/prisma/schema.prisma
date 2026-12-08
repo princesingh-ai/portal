@@ -33,6 +33,7 @@ model User {
   memberships      ThreadMember[]
   messages         Message[]
   posts            Post[]
+  comments         Comment[]
   activities       UserActivity[]
   hostedRooms      Room[]
   sentRequests     Friendship[]   @relation("Requester")
@@ -97,15 +98,30 @@ model Message {
 }
 
 model Post {
-  id        String   @id @default(cuid())
-  authorId  String
-  content   String
-  type      PostType @default(TEXT)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  authorId    String
+  content     String
+  type        PostType @default(TEXT)
+  repostCount Int      @default(0)
+  createdAt   DateTime @default(now())
 
-  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments Comment[]
 
   @@index([createdAt])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
 }
 
 model UserActivity {

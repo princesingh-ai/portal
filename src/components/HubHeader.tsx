@@ -5,7 +5,6 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAuthStore} from '../store/useAuthStore';
 import {colors, layout, radii, shadow, spacing, type} from '../theme';
-import {Avatar} from './Avatar';
 
 const greetingForHour = (hour: number) => {
   if (hour < 12) {
@@ -47,8 +46,6 @@ export function HubHeader() {
           />
           <View style={styles.dot} />
         </Pressable>
-
-        <Avatar name={displayName} url={user?.avatarUrl} size={44} />
       </View>
     </View>
   );

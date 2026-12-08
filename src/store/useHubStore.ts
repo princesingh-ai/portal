@@ -1,7 +1,11 @@
 import axios from 'axios';
 import {create} from 'zustand';
 
-import {API_URL, createPost as apiCreatePost} from '../services/api';
+import {
+  API_URL,
+  createPost as apiCreatePost,
+  repostPost,
+} from '../services/api';
 import type {Post, UserActivity} from '../types';
 import {useAuthStore} from './useAuthStore';
 
@@ -23,6 +27,8 @@ type HubState = {
   streakData: UserActivity[];
   /** Local-only likes, keyed by post id so recycled cards cannot leak state. */
   likedPostIds: string[];
+  /** Posts reposted in this session; the count adds one until the next fetch. */
+  repostedPostIds: string[];
   loadingFeed: boolean;
   loadingStreaks: boolean;
   /** The optimistic post that should slide into the feed. */
@@ -33,6 +39,7 @@ type HubState = {
   refresh: () => Promise<void>;
   createPost: (content: string) => Promise<boolean>;
   toggleLike: (postId: string) => void;
+  repost: (postId: string) => Promise<boolean>;
   reset: () => void;
 };
 
@@ -40,6 +47,7 @@ export const useHubStore = create<HubState>((set, get) => ({
   posts: [],
   streakData: [],
   likedPostIds: [],
+  repostedPostIds: [],
   loadingFeed: false,
   loadingStreaks: false,
   justCreatedId: null,
@@ -54,7 +62,7 @@ export const useHubStore = create<HubState>((set, get) => ({
       const {data} = await axios.get<Post[]>(`${API_URL}/api/posts`, {
         headers: authHeaders(),
       });
-      set({posts: data, loadingFeed: false});
+      set({posts: data, loadingFeed: false, repostedPostIds: []});
     } catch (error) {
       set({loadingFeed: false, error: messageOf(error)});
     }
@@ -94,6 +102,8 @@ export const useHubStore = create<HubState>((set, get) => ({
         avatarUrl: author?.avatarUrl ?? null,
       },
       authorName: author?.name?.trim() || 'You',
+      commentCount: 0,
+      repostCount: 0,
     };
 
     set(state => ({
@@ -131,11 +141,33 @@ export const useHubStore = create<HubState>((set, get) => ({
     }));
   },
 
+  repost: async postId => {
+    if (get().repostedPostIds.includes(postId)) {
+      return true;
+    }
+    set(state => ({
+      repostedPostIds: [...state.repostedPostIds, postId],
+      error: null,
+    }));
+
+    try {
+      await repostPost(postId);
+      return true;
+    } catch (error) {
+      set(state => ({
+        repostedPostIds: state.repostedPostIds.filter(id => id !== postId),
+        error: messageOf(error),
+      }));
+      return false;
+    }
+  },
+
   reset: () =>
     set({
       posts: [],
       streakData: [],
       likedPostIds: [],
+      repostedPostIds: [],
       loadingFeed: false,
       loadingStreaks: false,
       justCreatedId: null,

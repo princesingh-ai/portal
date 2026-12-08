@@ -41,7 +41,7 @@ it('inserts a socket-created thread once, newest first', () => {
 });
 
 it('sends a GIF attachment without text and renders it as a GIF', async () => {
-  const emitWithAck = jest.fn().mockResolvedValue({
+  const emitWithAck = jest.fn(async (_event: string, _payload: unknown) => ({
     message: {
       id: 'message-1',
       threadId: 'thread-1',
@@ -53,7 +53,7 @@ it('sends a GIF attachment without text and renders it as a GIF', async () => {
       replyToId: null,
       createdAt: '2026-12-08T10:00:00.000Z',
     },
-  });
+  }));
   const socket = {
     connected: true,
     timeout: () => ({emitWithAck}),

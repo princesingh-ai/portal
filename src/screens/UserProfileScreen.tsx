@@ -46,7 +46,9 @@ export function UserProfileScreen({
   const {userId} = route.params;
   const insets = useSafeAreaInsets();
   const likedPostIds = useHubStore(state => state.likedPostIds);
+  const repostedPostIds = useHubStore(state => state.repostedPostIds);
   const toggleLike = useHubStore(state => state.toggleLike);
+  const repost = useHubStore(state => state.repost);
   const startDM = useSocialStore(state => state.startDM);
   const sendRequest = useSocialStore(state => state.sendRequest);
 
@@ -254,7 +256,9 @@ export function UserProfileScreen({
                   key={post.id}
                   post={post}
                   liked={likedPostIds.includes(post.id)}
+                  reposted={repostedPostIds.includes(post.id)}
                   onToggleLike={toggleLike}
+                  onRepost={repost}
                 />
               ))
             )}

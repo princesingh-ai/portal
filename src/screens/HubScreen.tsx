@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -44,7 +44,9 @@ export function HubScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [composing, setComposing] = useState(false);
   const likedPostIds = useHubStore(state => state.likedPostIds);
+  const repostedPostIds = useHubStore(state => state.repostedPostIds);
   const toggleLike = useHubStore(state => state.toggleLike);
+  const repost = useHubStore(state => state.repost);
 
   useEffect(() => {
     fetchFeed();
@@ -88,15 +90,28 @@ export function HubScreen() {
         <PostCard
           post={item}
           liked={likedPostIds.includes(item.id)}
+          reposted={repostedPostIds.includes(item.id)}
           onToggleLike={toggleLike}
+          onRepost={repost}
           onPressAuthor={openProfile}
         />
       </Animated.View>
     ),
-    [justCreatedId, likedPostIds, openProfile, toggleLike],
+    [
+      justCreatedId,
+      likedPostIds,
+      openProfile,
+      repost,
+      repostedPostIds,
+      toggleLike,
+    ],
   );
 
   const displayName = user?.name?.trim() || 'Projectile member';
+  const extraData = useMemo(
+    () => ({likedPostIds, repostedPostIds}),
+    [likedPostIds, repostedPostIds],
+  );
 
   const header = (
     <View>
@@ -144,9 +159,9 @@ export function HubScreen() {
         data={posts}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        extraData={likedPostIds}
+        extraData={extraData}
         ListHeaderComponent={header}
-        estimatedItemSize={230}
+        estimatedItemSize={260}
         onRefresh={handleRefresh}
         refreshing={refreshing}
         progressViewOffset={insets.top}

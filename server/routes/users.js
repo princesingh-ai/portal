@@ -276,7 +276,10 @@ router.get('/:id', async (req, res) => {
       where: {authorId: userId},
       orderBy: {createdAt: 'desc'},
       take: 20,
-      include: {author: {select: {id: true, name: true, avatarUrl: true}}},
+      include: {
+        author: {select: {id: true, name: true, avatarUrl: true}},
+        _count: {select: {comments: true}},
+      },
     }),
     prisma.friendship.findFirst({
       where: {
