@@ -2,8 +2,10 @@ import {useEffect} from 'react';
 
 import {
   mapMessage,
+  mapThread,
   type ApiMessage,
   type ApiMessageStatus,
+  type ApiThread,
 } from '../services/api';
 import {connectSocket, disconnectSocket} from '../services/socket';
 import {useAuthStore} from '../store/useAuthStore';
@@ -24,6 +26,7 @@ export function useSocketSync() {
     const {
       setConnectionStatus,
       receiveMessage,
+      receiveThread,
       applyMessageStatus,
       applyMessagesRead,
     } = useChatStore.getState();
@@ -44,12 +47,18 @@ export function useSocketSync() {
       );
     const onMessagesRead = (payload: {threadId: string; readerId: string}) =>
       applyMessagesRead(payload.threadId, payload.readerId, userId);
+    const onThreadCreated = (thread: ApiThread) => {
+      receiveThread(mapThread(thread, userId));
+      // The initial join_threads snapshot predates this room.
+      socket.emit('join_threads');
+    };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('new_message', onNewMessage);
     socket.on('message_status', onMessageStatus);
     socket.on('messages_read', onMessagesRead);
+    socket.on('thread_created', onThreadCreated);
 
     return () => {
       socket.off('connect', onConnect);
@@ -57,6 +66,7 @@ export function useSocketSync() {
       socket.off('new_message', onNewMessage);
       socket.off('message_status', onMessageStatus);
       socket.off('messages_read', onMessagesRead);
+      socket.off('thread_created', onThreadCreated);
       disconnectSocket();
       setConnectionStatus('disconnected');
     };

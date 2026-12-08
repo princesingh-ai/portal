@@ -25,6 +25,8 @@ type ChatState = {
     replyToId?: string,
   ) => Promise<boolean>;
   receiveMessage: (message: Message, myUserId: string) => void;
+  /** Inserts a thread created on another device / by the other person. */
+  receiveThread: (thread: ChatThread) => void;
   applyMessageStatus: (messageId: string, status: MessageStatus) => void;
   applyMessagesRead: (
     threadId: string,
@@ -45,7 +47,9 @@ const newestFirst = (a: ChatThread, b: ChatThread) =>
   lastTimestamp(b) - lastTimestamp(a);
 
 const lastTimestamp = (thread: ChatThread) =>
-  thread.messages[thread.messages.length - 1]?.timestamp ?? 0;
+  thread.messages[thread.messages.length - 1]?.timestamp ??
+  thread.lastMessageAt ??
+  0;
 
 /** Adds a message or refreshes the copy we already have with the same id. */
 const upsertMessage = (messages: Message[], message: Message): Message[] => {
@@ -176,6 +180,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       get().markRead(message.threadId);
     }
   },
+
+  receiveThread: thread =>
+    set(state =>
+      state.threads.some(existing => existing.id === thread.id)
+        ? state
+        : {threads: [thread, ...state.threads].sort(newestFirst)},
+    ),
 
   applyMessageStatus: (messageId, status) =>
     set(state => ({
