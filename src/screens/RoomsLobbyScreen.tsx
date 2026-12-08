@@ -1,5 +1,6 @@
 import React, {memo, useCallback, useEffect, useMemo, useState} from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -65,58 +66,28 @@ function PulsingLiveDot() {
   );
 }
 
-function RoomAvatarGrid({room}: {room: Room}) {
-  const people = [room.host, ...room.speakers, ...room.listeners];
-  const shown = people.slice(0, 4);
-  const extra = people.length - shown.length;
-  const rows = [shown.slice(0, 2), shown.slice(2, 4)];
-
-  return (
-    <View style={styles.avatarGrid}>
-      {rows.map((row, rowIndex) => (
-        <View
-          key={rowIndex}
-          style={[styles.avatarRow, rowIndex > 0 && styles.avatarRowOverlap]}>
-          {row.map((person, index) => (
-            <View
-              key={person.id}
-              style={[
-                styles.avatarCell,
-                index > 0 && styles.avatarOverlap,
-                {zIndex: index},
-              ]}>
-              <Avatar name={person.name} url={person.avatarUrl} size={38} />
-              {rowIndex === 1 && index === row.length - 1 && extra > 0 ? (
-                <View style={styles.extraPill}>
-                  <Text style={styles.extraPillText}>+{extra}</Text>
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 type RoomCardProps = {
   room: Room;
-  onPress: (room: Room) => void;
+  joining: boolean;
+  onJoin: (room: Room) => void;
 };
 
-const RoomCard = memo(function RoomCard({room, onPress}: RoomCardProps) {
+const RoomCard = memo(function RoomCard({
+  room,
+  joining,
+  onJoin,
+}: RoomCardProps) {
   const category = CATEGORY_META[room.category];
-  const attendees = room.speakers.length + room.listeners.length + 1;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        room.title + ', hosted by ' + room.host.name + ', live'
-      }
-      onPress={() => onPress(room)}
-      style={({pressed}) => [styles.card, pressed && styles.cardPressed]}>
-      <View style={styles.cardBody}>
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          room.title + ', hosted by ' + room.host.name + ', live'
+        }
+        onPress={() => onJoin(room)}
+        style={({pressed}) => [styles.cardBody, pressed && styles.cardPressed]}>
         <View style={styles.categoryRow}>
           <Ionicons
             name={category.icon}
@@ -136,14 +107,33 @@ const RoomCard = memo(function RoomCard({room, onPress}: RoomCardProps) {
         <View style={styles.liveRow}>
           <PulsingLiveDot />
           <Text style={styles.liveLabel}>LIVE</Text>
-          <Text style={styles.liveMeta}>· {attendees} listening</Text>
+          <Text style={styles.liveMeta}>· {room.listenersCount} listening</Text>
         </View>
-      </View>
+      </Pressable>
 
       <View style={styles.cardAside}>
-        <RoomAvatarGrid room={room} />
+        <Avatar name={room.host.name} url={room.host.avatarUrl} size={52} />
+        <Text numberOfLines={1} style={styles.hostName}>
+          {room.host.name}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={'Join ' + room.title}
+          accessibilityState={{disabled: joining}}
+          disabled={joining}
+          onPress={() => onJoin(room)}
+          style={({pressed}) => [
+            styles.joinButton,
+            pressed && !joining && styles.joinButtonPressed,
+          ]}>
+          {joining ? (
+            <ActivityIndicator size="small" color={colors.onAccent} />
+          ) : (
+            <Text style={styles.joinText}>Join</Text>
+          )}
+        </Pressable>
       </View>
-    </Pressable>
+    </View>
   );
 });
 
@@ -152,11 +142,19 @@ export function RoomsLobbyScreen({
 }: NativeStackScreenProps<RoomsStackParamList, 'RoomsLobby'>) {
   const insets = useSafeAreaInsets();
   const rooms = useRoomStore(state => state.rooms);
+  const loading = useRoomStore(state => state.loading);
+  const error = useRoomStore(state => state.error);
+  const joiningRoomId = useRoomStore(state => state.joiningRoomId);
+  const fetchRooms = useRoomStore(state => state.fetchRooms);
   const joinRoom = useRoomStore(state => state.joinRoom);
 
   const [filter, setFilter] = useState<RoomFilter>('all');
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    fetchRooms();
+  }, [fetchRooms]);
 
   const filteredRooms = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -168,26 +166,32 @@ export function RoomsLobbyScreen({
       if (!needle) {
         return true;
       }
-      const people = [room.host, ...room.speakers, ...room.listeners];
       return (
         room.title.toLowerCase().includes(needle) ||
         room.topic.toLowerCase().includes(needle) ||
-        people.some(person => person.name.toLowerCase().includes(needle))
+        room.host.name.toLowerCase().includes(needle)
       );
     });
   }, [filter, query, rooms]);
 
   const openRoom = useCallback(
-    (room: Room) => {
-      joinRoom(room.id);
-      navigation.navigate('LiveRoom', {roomId: room.id});
+    async (room: Room) => {
+      if (await joinRoom(room.id)) {
+        navigation.navigate('LiveRoom', {roomId: room.id});
+      }
     },
     [joinRoom, navigation],
   );
 
   const renderItem = useCallback(
-    ({item}: {item: Room}) => <RoomCard room={item} onPress={openRoom} />,
-    [openRoom],
+    ({item}: {item: Room}) => (
+      <RoomCard
+        room={item}
+        joining={joiningRoomId === item.id}
+        onJoin={openRoom}
+      />
+    ),
+    [joiningRoomId, openRoom],
   );
 
   const toggleSearch = () => {
@@ -278,12 +282,26 @@ export function RoomsLobbyScreen({
             {filteredRooms.length === 1 ? 'room' : 'rooms'}
           </Text>
         </View>
+
+        {error ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading rooms"
+            onPress={fetchRooms}
+            style={styles.errorBar}>
+            <Text numberOfLines={2} style={styles.errorText}>
+              {error}
+            </Text>
+            <Text style={styles.retry}>Retry</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <FlashList
         data={filteredRooms}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        extraData={joiningRoomId}
         estimatedItemSize={196}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -292,14 +310,22 @@ export function RoomsLobbyScreen({
         }}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons
-              name="mic-off-outline"
-              size={24}
-              color={colors.textSecondary}
-            />
-            <Text style={styles.emptyText}>
-              No live rooms match that search.
-            </Text>
+            {loading ? (
+              <ActivityIndicator color={colors.accentPrimary} />
+            ) : (
+              <>
+                <Ionicons
+                  name="mic-off-outline"
+                  size={24}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.emptyText}>
+                  {error
+                    ? 'Could not load rooms.'
+                    : 'No live rooms match that search.'}
+                </Text>
+              </>
+            )}
           </View>
         }
       />
@@ -429,10 +455,30 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textSecondary,
   },
-  card: {
+  errorBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: type.xs,
+    color: colors.danger,
+  },
+  retry: {
+    fontSize: type.xs,
+    fontWeight: '800',
+    color: colors.accentPrimary,
+  },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
     marginHorizontal: layout.screenPadding,
     marginBottom: spacing.md,
     padding: spacing.lg,
@@ -440,16 +486,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.roomCanvas,
     ...shadow.card,
   },
-  cardPressed: {
-    opacity: 0.82,
-  },
   cardBody: {
     flex: 3,
     minWidth: 0,
   },
+  cardPressed: {
+    opacity: 0.82,
+  },
   cardAside: {
     flex: 2,
-    alignItems: 'flex-end',
+    alignItems: 'center',
+    gap: 4,
+  },
+  hostName: {
+    maxWidth: 96,
+    fontSize: type.xs,
+    fontWeight: '700',
+    color: colors.textPrimary,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -513,46 +566,23 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textSecondary,
   },
-  avatarGrid: {
-    alignItems: 'flex-end',
-  },
-  avatarRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-  },
-  avatarRowOverlap: {
-    marginTop: -8,
-  },
-  avatarCell: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 2,
-    borderColor: colors.roomCanvas,
-    backgroundColor: colors.roomCanvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarOverlap: {
-    marginLeft: -10,
-  },
-  extraPill: {
-    position: 'absolute',
-    right: -6,
-    bottom: -4,
-    minWidth: 22,
-    height: 20,
-    paddingHorizontal: 5,
+  joinButton: {
+    minWidth: 68,
+    height: 32,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.textPrimary,
-    borderWidth: 2,
-    borderColor: colors.roomCanvas,
+    backgroundColor: colors.accentPrimary,
   },
-  extraPillText: {
-    fontSize: 9,
+  joinButtonPressed: {
+    opacity: 0.82,
+  },
+  joinText: {
+    fontSize: type.xs,
     fontWeight: '800',
+    letterSpacing: 0.2,
     color: colors.onAccent,
   },
   empty: {

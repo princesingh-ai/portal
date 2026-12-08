@@ -6,7 +6,7 @@ import {getFocusedRouteNameFromRoute} from '@react-navigation/native';
 import {GlassDock} from '../components/GlassDock';
 import {ChatStackNavigator} from './ChatStackNavigator';
 import {HubScreen} from '../screens/HubScreen';
-import {PlaceholderScreen} from '../screens/PlaceholderScreen';
+import {ProfileScreen} from '../screens/ProfileScreen';
 import {RoomsStackNavigator} from './RoomsStackNavigator';
 import {colors} from '../theme';
 import type {RootTabParamList} from './types';
@@ -34,7 +34,7 @@ export function RootNavigator() {
       <Tab.Screen name="Home" component={HubScreen} />
       <Tab.Screen name="Chats" component={ChatStackNavigator} />
       <Tab.Screen name="Rooms" component={RoomsStackNavigator} />
-      <Tab.Screen name="Profile" component={PlaceholderScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }

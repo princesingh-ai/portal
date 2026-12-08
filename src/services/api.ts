@@ -5,6 +5,9 @@ import type {
   ChatThread,
   Message,
   MessageStatus,
+  Profile,
+  Room,
+  RoomCategory,
   SessionUser,
 } from '../types';
 
@@ -82,6 +85,26 @@ export const verifyOtp = (email: string, otp: string) =>
     method: 'POST',
     body: {email, otp},
   });
+
+export const getMe = () => request<Profile>('/api/me');
+
+const ROOM_CATEGORIES: RoomCategory[] = ['campus', 'startups', 'tech'];
+
+/** The API sends a plain string; keep the UI on the known categories. */
+type ApiRoom = Omit<Room, 'category'> & {category: string};
+
+const mapRoom = (room: ApiRoom): Room => ({
+  ...room,
+  category: ROOM_CATEGORIES.includes(room.category as RoomCategory)
+    ? (room.category as RoomCategory)
+    : 'campus',
+});
+
+export const getRooms = () =>
+  request<ApiRoom[]>('/api/rooms').then(rooms => rooms.map(mapRoom));
+
+export const joinRoom = (roomId: string) =>
+  request<ApiRoom>(`/api/rooms/${roomId}/join`, {method: 'POST'}).then(mapRoom);
 
 export const getThreads = () => request<ApiThread[]>('/threads');
 
