@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {BlurView} from '@react-native-community/blur';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {
   cancelAnimation,
@@ -60,14 +59,14 @@ function SpeakingAvatar({person, size}: SpeakingAvatarProps) {
   }));
 
   return (
-    <View style={[styles.avatarWrap, {width: size + 24, height: size + 24}]}>
+    <View style={[styles.avatarWrap, {width: size + 16, height: size + 16}]}>
       <Animated.View
         style={[
           styles.speakingGlow,
           {
-            width: size + 14,
-            height: size + 14,
-            borderRadius: (size + 14) / 2,
+            width: size + 12,
+            height: size + 12,
+            borderRadius: (size + 12) / 2,
           },
           glowStyle,
         ]}
@@ -76,9 +75,9 @@ function SpeakingAvatar({person, size}: SpeakingAvatarProps) {
         style={[
           styles.avatarRing,
           {
-            width: size + 8,
-            height: size + 8,
-            borderRadius: (size + 8) / 2,
+            width: size + 4,
+            height: size + 4,
+            borderRadius: (size + 4) / 2,
           },
           person.isSpeaking && styles.avatarRingSpeaking,
         ]}>
@@ -86,11 +85,11 @@ function SpeakingAvatar({person, size}: SpeakingAvatarProps) {
       </View>
       {person.isSpeaking ? (
         <View style={styles.micBadge}>
-          <Ionicons name="mic" size={10} color={colors.onAccent} />
+          <Ionicons name="mic" size={9} color={colors.onAccent} />
         </View>
       ) : person.isMuted ? (
         <View style={styles.muteBadge}>
-          <Ionicons name="mic-off" size={10} color={colors.textSecondary} />
+          <Ionicons name="mic-off" size={9} color={colors.textSecondary} />
         </View>
       ) : null}
     </View>
@@ -147,7 +146,7 @@ function ActivityToast({name, onSayHi}: ActivityToastProps) {
     <Animated.View
       pointerEvents={name ? 'auto' : 'none'}
       style={[styles.toast, toastStyle]}>
-      {name ? <Avatar name={name} size={32} /> : null}
+      {name ? <Avatar name={name} size={24} /> : null}
       <Text numberOfLines={1} style={styles.toastText}>
         {name ? name + ' just joined Clubhouse' : ''}
       </Text>
@@ -182,7 +181,7 @@ function DockReaction({icon, label}: {icon: IconName; label: string}) {
       }}
       style={styles.dockIconHit}>
       <Animated.View style={iconStyle}>
-        <Ionicons name={icon} size={21} color={colors.textPrimary} />
+        <Ionicons name={icon} size={18} color={colors.textPrimary} />
       </Animated.View>
     </Pressable>
   );
@@ -375,29 +374,36 @@ export function LiveRoomScreen({
           </View>
         ) : null}
 
-        <View style={styles.hostCard}>
-          <View style={styles.hostRing}>
-            <Avatar name={room.host.name} url={room.host.avatarUrl} size={64} />
-          </View>
-          <View style={styles.hostCopy}>
-            <View style={styles.hostTag}>
-              <Ionicons name="star" size={10} color={colors.gold} />
-              <Text style={styles.hostTagText}>HOST</Text>
-            </View>
-            <Text style={styles.hostName}>{room.host.name}</Text>
-            <Text style={styles.hostRole}>holding the room together</Text>
-          </View>
-        </View>
-
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Speakers</Text>
-          <Text style={styles.sectionMeta}>{room.speakers.length}</Text>
+          <Text style={styles.sectionTitle}>On stage</Text>
+          <Text style={styles.sectionMeta}>{room.speakers.length + 1}</Text>
         </View>
 
         <View style={styles.speakerGrid}>
+          <View style={styles.speakerTile}>
+            <View style={styles.stageAvatarWrap}>
+              <View style={[styles.avatarRing, styles.hostRing]}>
+                <Avatar
+                  name={room.host.name}
+                  url={room.host.avatarUrl}
+                  size={80}
+                />
+              </View>
+            </View>
+            <View style={styles.hostNameRow}>
+              <Text numberOfLines={1} style={styles.hostName}>
+                {room.host.name}
+              </Text>
+              <View style={styles.hostTag}>
+                <Text style={styles.hostTagText}>HOST</Text>
+              </View>
+            </View>
+            <Text style={styles.speakerRole}>host</Text>
+          </View>
+
           {room.speakers.map(speaker => (
             <View key={speaker.id} style={styles.speakerTile}>
-              <SpeakingAvatar person={speaker} size={72} />
+              <SpeakingAvatar person={speaker} size={80} />
               <Text numberOfLines={1} style={styles.speakerName}>
                 {speaker.name}
               </Text>
@@ -426,14 +432,6 @@ export function LiveRoomScreen({
         <ActivityToast name={joiner} onSayHi={handleSayHi} />
 
         <View style={styles.dock}>
-          <BlurView
-            style={StyleSheet.absoluteFill}
-            blurType="light"
-            blurAmount={28}
-            reducedTransparencyFallbackColor={colors.surface}
-          />
-          <View style={[StyleSheet.absoluteFill, styles.dockTint]} />
-
           <View style={styles.dockContent}>
             <Pressable
               accessibilityRole="button"
@@ -528,20 +526,20 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.md,
-    paddingBottom: 210,
+    paddingTop: spacing.sm,
+    paddingBottom: 180,
   },
   roomTitle: {
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '800',
-    letterSpacing: -1,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    letterSpacing: -0.4,
     color: colors.textPrimary,
   },
   replays: {
-    marginTop: spacing.xs,
-    fontSize: type.sm,
-    fontWeight: '700',
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: '600',
     color: colors.roomBlue,
   },
   topic: {
@@ -567,80 +565,68 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     color: colors.gold,
   },
-  hostCard: {
+  hostRing: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    borderColor: colors.gold,
+  },
+  hostNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
-    marginTop: spacing.xl,
-    padding: spacing.lg,
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadow.card,
+    gap: 5,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
-  hostRing: {
-    padding: 4,
-    borderRadius: radii.pill,
-    borderWidth: 3,
-    borderColor: colors.gold,
-    backgroundColor: colors.surface,
-  },
-  hostCopy: {
-    flex: 1,
+  hostName: {
+    maxWidth: 120,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textPrimary,
   },
   hostTag: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: radii.pill,
     backgroundColor: colors.goldSoft,
   },
   hostTagText: {
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     color: colors.gold,
-  },
-  hostName: {
-    marginTop: spacing.sm,
-    fontSize: type.lg,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  hostRole: {
-    marginTop: 2,
-    fontSize: type.xs,
-    color: colors.textSecondary,
   },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     marginBottom: spacing.md,
   },
   sectionTitle: {
-    fontSize: type.md,
-    fontWeight: '800',
+    fontSize: type.sm,
+    fontWeight: '700',
     color: colors.textPrimary,
   },
   sectionMeta: {
-    fontSize: type.xs,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.textSecondary,
   },
   speakerGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    rowGap: spacing.xl,
+    rowGap: spacing.lg,
   },
   speakerTile: {
     width: '50%',
     alignItems: 'center',
+  },
+  stageAvatarWrap: {
+    width: 96,
+    height: 96,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarWrap: {
     alignItems: 'center',
@@ -653,7 +639,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.roomGreenGlow,
   },
   avatarRing: {
-    padding: 4,
     borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -665,11 +650,11 @@ const styles = StyleSheet.create({
   },
   micBadge: {
     position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    right: 3,
+    bottom: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.roomGreen,
@@ -678,11 +663,11 @@ const styles = StyleSheet.create({
   },
   muteBadge: {
     position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    right: 3,
+    bottom: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
@@ -692,8 +677,8 @@ const styles = StyleSheet.create({
   speakerName: {
     maxWidth: 150,
     marginTop: spacing.sm,
-    fontSize: type.sm,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
     color: colors.textPrimary,
   },
   speakerRole: {
@@ -705,16 +690,16 @@ const styles = StyleSheet.create({
   listenerGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    rowGap: spacing.lg,
+    rowGap: spacing.md,
   },
   listener: {
     width: '25%',
     alignItems: 'center',
   },
   listenerAvatarWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -722,9 +707,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     bottom: 0,
-    width: 17,
-    height: 17,
-    borderRadius: 9,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
@@ -732,40 +717,38 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   listenerName: {
-    marginTop: 5,
+    marginTop: 4,
     maxWidth: 66,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.textSecondary,
   },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    height: 52,
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.md,
+    gap: 6,
+    height: 40,
+    marginBottom: 6,
+    paddingHorizontal: 10,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    ...shadow.dock,
+    ...shadow.card,
   },
   toastText: {
     flex: 1,
-    fontSize: type.xs,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.textPrimary,
   },
   sayHi: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceHighlight,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
   },
   sayHiText: {
-    fontSize: type.xs,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: colors.roomBlue,
   },
   dockWrap: {
@@ -775,30 +758,27 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   dock: {
-    height: 64,
+    height: 56,
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: colors.glass,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     overflow: 'hidden',
-    ...shadow.dock,
-  },
-  dockTint: {
-    backgroundColor: colors.glass,
+    ...shadow.card,
   },
   dockContent: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    gap: 6,
+    paddingHorizontal: 6,
   },
   micPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    height: 44,
-    paddingHorizontal: spacing.lg,
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 14,
     borderRadius: radii.pill,
     backgroundColor: colors.textPrimary,
   },
@@ -806,7 +786,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceHighlight,
   },
   micText: {
-    fontSize: type.xs,
+    fontSize: 11,
     fontWeight: '800',
     color: colors.onAccent,
   },
@@ -817,11 +797,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
+    justifyContent: 'space-evenly',
   },
   dockIconHit: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
