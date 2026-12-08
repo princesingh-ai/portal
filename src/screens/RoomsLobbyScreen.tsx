@@ -1,5 +1,6 @@
 import React, {memo, useCallback, useEffect, useMemo, useState} from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +27,7 @@ import {colors, layout, radii, shadow, spacing, type} from '../theme';
 import type {Room, RoomCategory} from '../types';
 
 type RoomFilter = 'all' | RoomCategory;
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 const FILTERS: {key: RoomFilter; label: string}[] = [
   {key: 'all', label: 'For You'},
@@ -33,6 +35,12 @@ const FILTERS: {key: RoomFilter; label: string}[] = [
   {key: 'startups', label: 'Startups'},
   {key: 'tech', label: 'Tech'},
 ];
+
+const CATEGORY_META: Record<RoomCategory, {label: string; icon: IconName}> = {
+  campus: {label: 'Campus Hub', icon: 'school-outline'},
+  startups: {label: 'Entrepreneur Hub', icon: 'rocket-outline'},
+  tech: {label: 'Tech Circle', icon: 'hardware-chip-outline'},
+};
 
 const keyExtractor = (room: Room) => room.id;
 
@@ -57,17 +65,34 @@ function PulsingLiveDot() {
   );
 }
 
-function RoomAvatarStack({room}: {room: Room}) {
+function RoomAvatarGrid({room}: {room: Room}) {
   const people = [room.host, ...room.speakers, ...room.listeners];
   const shown = people.slice(0, 4);
+  const extra = people.length - shown.length;
+  const rows = [shown.slice(0, 2), shown.slice(2, 4)];
 
   return (
-    <View style={styles.stack}>
-      {shown.map((person, index) => (
+    <View style={styles.avatarGrid}>
+      {rows.map((row, rowIndex) => (
         <View
-          key={person.id}
-          style={[styles.stackAvatar, index > 0 && styles.stackOverlap]}>
-          <Avatar name={person.name} url={person.avatarUrl} size={30} />
+          key={rowIndex}
+          style={[styles.avatarRow, rowIndex > 0 && styles.avatarRowOverlap]}>
+          {row.map((person, index) => (
+            <View
+              key={person.id}
+              style={[
+                styles.avatarCell,
+                index > 0 && styles.avatarOverlap,
+                {zIndex: index},
+              ]}>
+              <Avatar name={person.name} url={person.avatarUrl} size={38} />
+              {rowIndex === 1 && index === row.length - 1 && extra > 0 ? (
+                <View style={styles.extraPill}>
+                  <Text style={styles.extraPillText}>+{extra}</Text>
+                </View>
+              ) : null}
+            </View>
+          ))}
         </View>
       ))}
     </View>
@@ -80,6 +105,7 @@ type RoomCardProps = {
 };
 
 const RoomCard = memo(function RoomCard({room, onPress}: RoomCardProps) {
+  const category = CATEGORY_META[room.category];
   const attendees = room.speakers.length + room.listeners.length + 1;
 
   return (
@@ -91,31 +117,31 @@ const RoomCard = memo(function RoomCard({room, onPress}: RoomCardProps) {
       onPress={() => onPress(room)}
       style={({pressed}) => [styles.card, pressed && styles.cardPressed]}>
       <View style={styles.cardBody}>
-        <View style={styles.liveRow}>
-          <PulsingLiveDot />
-          <Text style={styles.liveLabel}>LIVE</Text>
-          <Text style={styles.liveMeta}>· {attendees} listening</Text>
+        <View style={styles.categoryRow}>
+          <Ionicons
+            name={category.icon}
+            size={12}
+            color={colors.accentPrimary}
+          />
+          <Text style={styles.categoryText}>{category.label}</Text>
         </View>
 
         <Text numberOfLines={2} style={styles.roomTitle}>
           {room.title}
         </Text>
-        <Text style={styles.host}>Hosted by {room.host.name}</Text>
-        <Text numberOfLines={1} style={styles.topic}>
+        <Text numberOfLines={2} style={styles.topic}>
           {room.topic}
         </Text>
+
+        <View style={styles.liveRow}>
+          <PulsingLiveDot />
+          <Text style={styles.liveLabel}>LIVE</Text>
+          <Text style={styles.liveMeta}>· {attendees} listening</Text>
+        </View>
       </View>
 
       <View style={styles.cardAside}>
-        <RoomAvatarStack room={room} />
-        <View style={styles.enter}>
-          <Text style={styles.enterText}>Join</Text>
-          <Ionicons
-            name="arrow-forward"
-            size={13}
-            color={colors.accentPrimary}
-          />
-        </View>
+        <RoomAvatarGrid room={room} />
       </View>
     </Pressable>
   );
@@ -171,6 +197,10 @@ export function RoomsLobbyScreen({
       }
       return !open;
     });
+  };
+
+  const handleHostRoom = () => {
+    Alert.alert('Host a room', 'Scheduling a room is coming soon.');
   };
 
   return (
@@ -254,11 +284,11 @@ export function RoomsLobbyScreen({
         data={filteredRooms}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        estimatedItemSize={168}
+        estimatedItemSize={196}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingTop: spacing.sm,
-          paddingBottom: insets.bottom + layout.dockHeight + spacing.xxl,
+          paddingBottom: insets.bottom + layout.dockHeight + spacing.xxl * 3,
         }}
         ListEmptyComponent={
           <View style={styles.empty}>
@@ -273,6 +303,22 @@ export function RoomsLobbyScreen({
           </View>
         }
       />
+
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.fabWrap,
+          {bottom: insets.bottom + layout.dockHeight + spacing.xl},
+        ]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Host a room"
+          onPress={handleHostRoom}
+          style={({pressed}) => [styles.fab, pressed && styles.fabPressed]}>
+          <Ionicons name="add" size={18} color={colors.onAccent} />
+          <Text style={styles.fabText}>Host a room</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -386,24 +432,56 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
     marginHorizontal: layout.screenPadding,
     marginBottom: spacing.md,
     padding: spacing.lg,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    backgroundColor: colors.roomCanvas,
     ...shadow.card,
   },
   cardPressed: {
     opacity: 0.82,
   },
   cardBody: {
-    flex: 1,
-    paddingRight: spacing.md,
+    flex: 3,
+    minWidth: 0,
+  },
+  cardAside: {
+    flex: 2,
+    alignItems: 'flex-end',
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  categoryText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.accentPrimary,
+  },
+  roomTitle: {
+    marginTop: spacing.sm,
+    fontSize: type.lg,
+    lineHeight: 23,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: colors.textPrimary,
+  },
+  topic: {
+    marginTop: 4,
+    fontSize: type.xs,
+    lineHeight: 16,
+    color: colors.textSecondary,
   },
   liveRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    marginTop: spacing.md,
   },
   liveDotWrap: {
     width: 12,
@@ -435,56 +513,47 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textSecondary,
   },
-  roomTitle: {
-    marginTop: spacing.sm,
-    fontSize: type.md + 2,
-    lineHeight: 23,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    color: colors.textPrimary,
-  },
-  host: {
-    marginTop: 4,
-    fontSize: type.xs,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  topic: {
-    marginTop: 3,
-    fontSize: type.xs,
-    color: colors.textSecondary,
-  },
-  cardAside: {
-    width: 112,
+  avatarGrid: {
     alignItems: 'flex-end',
-    gap: spacing.md,
   },
-  stack: {
+  avatarRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'flex-end',
   },
-  stackAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  avatarRowOverlap: {
+    marginTop: -8,
+  },
+  avatarCell: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 2,
-    borderColor: colors.surface,
-    backgroundColor: colors.surface,
+    borderColor: colors.roomCanvas,
+    backgroundColor: colors.roomCanvas,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stackOverlap: {
-    marginLeft: -9,
+  avatarOverlap: {
+    marginLeft: -10,
   },
-  enter: {
-    flexDirection: 'row',
+  extraPill: {
+    position: 'absolute',
+    right: -6,
+    bottom: -4,
+    minWidth: 22,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: radii.pill,
     alignItems: 'center',
-    gap: 3,
+    justifyContent: 'center',
+    backgroundColor: colors.textPrimary,
+    borderWidth: 2,
+    borderColor: colors.roomCanvas,
   },
-  enterText: {
-    fontSize: type.xs,
+  extraPillText: {
+    fontSize: 9,
     fontWeight: '800',
-    color: colors.accentPrimary,
+    color: colors.onAccent,
   },
   empty: {
     paddingTop: spacing.xxl,
@@ -494,5 +563,30 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: type.sm,
     color: colors.textSecondary,
+  },
+  fabWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  fab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    height: 48,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.pill,
+    backgroundColor: colors.roomIndigo,
+    ...shadow.dock,
+  },
+  fabPressed: {
+    opacity: 0.85,
+  },
+  fabText: {
+    fontSize: type.sm,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+    color: colors.onAccent,
   },
 });
