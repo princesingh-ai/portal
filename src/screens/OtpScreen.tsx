@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,26 +12,72 @@ import {
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {AuthStackParamList} from '../navigation/types';
 import {useAuthStore} from '../store/useAuthStore';
-import {
-  colors,
-  layout,
-  radii,
-  shadow,
-  spacing,
-  type as fontSizes,
-} from '../theme';
+import {colors, layout, radii, spacing, type as fontSizes} from '../theme';
 
 const OTP_LENGTH = 6;
 const BOXES = Array.from({length: OTP_LENGTH});
+const RESEND_SECONDS = 30;
+
+type OtpBoxProps = {
+  digit?: string;
+  active: boolean;
+  hasError: boolean;
+};
+
+function OtpBox({digit, active, hasError}: OtpBoxProps) {
+  const focus = useSharedValue(0);
+  const digitScale = useSharedValue(1);
+
+  useEffect(() => {
+    focus.value = withSpring(active ? 1 : 0, {
+      damping: 13,
+      stiffness: 220,
+    });
+  }, [active, focus]);
+
+  useEffect(() => {
+    if (!digit) {
+      digitScale.value = 1;
+      return;
+    }
+    digitScale.value = withSequence(
+      withTiming(0.4, {duration: 60}),
+      withSpring(1, {damping: 7, stiffness: 260}),
+    );
+  }, [digit, digitScale]);
+
+  const boxStyle = useAnimatedStyle(() => ({
+    transform: [{scale: 1 + focus.value * 0.05}],
+    borderColor: interpolateColor(
+      focus.value,
+      [0, 1],
+      [hasError ? colors.danger : colors.border, colors.accentPrimary],
+    ),
+  }));
+
+  const digitStyle = useAnimatedStyle(() => ({
+    transform: [{scale: digitScale.value}],
+  }));
+
+  return (
+    <Animated.View style={[styles.box, boxStyle]}>
+      <Animated.Text style={[styles.boxText, digitStyle]}>
+        {digit ?? ''}
+      </Animated.Text>
+    </Animated.View>
+  );
+}
 
 export function OtpScreen({
   navigation,
@@ -40,6 +86,7 @@ export function OtpScreen({
   const [otp, setOtp] = useState('');
   const [focused, setFocused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(RESEND_SECONDS);
   const inputRef = useRef<TextInput>(null);
   const shakeX = useSharedValue(0);
 
@@ -53,17 +100,27 @@ export function OtpScreen({
 
   const canVerify = otp.length === OTP_LENGTH && !busy;
 
+  useEffect(() => {
+    if (resendIn === 0) {
+      return;
+    }
+    const id = setTimeout(() => setResendIn(seconds => seconds - 1), 1000);
+    return () => clearTimeout(id);
+  }, [resendIn]);
+
   const shakeStyle = useAnimatedStyle(() => ({
     transform: [{translateX: shakeX.value}],
   }));
 
   const shake = () => {
     shakeX.value = withSequence(
-      withTiming(-12, {duration: 55}),
-      withTiming(12, {duration: 55}),
-      withTiming(-9, {duration: 55}),
-      withTiming(9, {duration: 55}),
-      withTiming(0, {duration: 55}),
+      withTiming(-20, {duration: 45}),
+      withTiming(20, {duration: 45}),
+      withTiming(-16, {duration: 45}),
+      withTiming(16, {duration: 45}),
+      withTiming(-10, {duration: 45}),
+      withTiming(10, {duration: 45}),
+      withTiming(0, {duration: 45}),
     );
   };
 
@@ -88,11 +145,12 @@ export function OtpScreen({
   };
 
   const handleResend = async () => {
-    if (!pendingEmail || busy) {
+    if (!pendingEmail || busy || resendIn > 0) {
       return;
     }
     if (await requestOtp(pendingEmail)) {
       setNotice('A new code is on its way.');
+      setResendIn(RESEND_SECONDS);
     }
   };
 
@@ -128,15 +186,8 @@ export function OtpScreen({
           </Pressable>
 
           <View style={styles.body}>
-            <View style={styles.badge}>
-              <Ionicons
-                name="mail-unread-outline"
-                size={26}
-                color={colors.accentPrimary}
-              />
-            </View>
-
-            <Text style={styles.title}>Check your inbox</Text>
+            <Text style={styles.kicker}>ONE LAST STEP</Text>
+            <Text style={styles.title}>Check your{'\n'}inbox.</Text>
             <Text style={styles.subtitle}>
               We sent a six-digit code to{' '}
               <Text style={styles.email}>{pendingEmail ?? 'your email'}</Text>
@@ -151,15 +202,12 @@ export function OtpScreen({
                     (index === otp.length ||
                       (otp.length === OTP_LENGTH && index === OTP_LENGTH - 1));
                   return (
-                    <View
+                    <OtpBox
                       key={index}
-                      style={[
-                        styles.box,
-                        active && styles.boxActive,
-                        error ? styles.boxError : null,
-                      ]}>
-                      <Text style={styles.boxText}>{digit ?? ''}</Text>
-                    </View>
+                      digit={digit}
+                      active={active}
+                      hasError={Boolean(error)}
+                    />
                   );
                 })}
               </Animated.View>
@@ -205,14 +253,19 @@ export function OtpScreen({
             </Pressable>
 
             <View style={styles.resendRow}>
-              <Text style={styles.resendLabel}>Didn't get it?</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Resend code"
-                hitSlop={spacing.sm}
-                onPress={handleResend}>
-                <Text style={styles.resendAction}>Resend code</Text>
-              </Pressable>
+              {resendIn > 0 ? (
+                <Text style={styles.timer}>
+                  Resend code in 0:{String(resendIn).padStart(2, '0')}
+                </Text>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Resend code"
+                  disabled={busy}
+                  onPress={handleResend}>
+                  <Text style={styles.resendAction}>Resend code</Text>
+                </Pressable>
+              )}
             </View>
           </View>
 
@@ -246,24 +299,23 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
-  badge: {
-    width: 60,
-    height: 60,
-    borderRadius: radii.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    ...shadow.card,
+  kicker: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 2.2,
+    color: colors.accentPrimary,
   },
   title: {
-    marginTop: spacing.lg,
-    fontSize: fontSizes.xxl,
-    fontWeight: '800',
-    letterSpacing: -1,
+    marginTop: spacing.sm,
+    fontSize: 46,
+    lineHeight: 48,
+    fontWeight: '900',
+    letterSpacing: -2,
     color: colors.textPrimary,
   },
   subtitle: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
+    maxWidth: 330,
     fontSize: fontSizes.md,
     lineHeight: 22,
     color: colors.textSecondary,
@@ -273,7 +325,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   inputWrap: {
-    marginTop: spacing.xl,
+    marginTop: spacing.xxl,
   },
   boxes: {
     flexDirection: 'row',
@@ -282,24 +334,16 @@ const styles = StyleSheet.create({
   },
   box: {
     flex: 1,
-    height: 64,
-    borderRadius: radii.md,
-    borderWidth: 1,
+    height: 74,
+    borderRadius: radii.lg,
+    borderWidth: 2,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    ...shadow.card,
-  },
-  boxActive: {
-    borderColor: colors.accentPrimary,
     backgroundColor: colors.surfaceHighlight,
   },
-  boxError: {
-    borderColor: colors.danger,
-  },
   boxText: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
     color: colors.textPrimary,
   },
@@ -308,19 +352,21 @@ const styles = StyleSheet.create({
     opacity: 0,
   },
   error: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     fontSize: fontSizes.sm,
+    textAlign: 'center',
     color: colors.danger,
   },
   notice: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     fontSize: fontSizes.sm,
+    textAlign: 'center',
     color: colors.accentPrimary,
     fontWeight: '600',
   },
   button: {
-    height: 54,
-    marginTop: spacing.lg,
+    height: 62,
+    marginTop: spacing.xl,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -330,23 +376,22 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   buttonText: {
-    fontSize: fontSizes.md,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: 0.2,
     color: colors.onAccent,
   },
   pressed: {
     opacity: 0.7,
   },
   resendRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs + 2,
     marginTop: spacing.lg,
   },
-  resendLabel: {
+  timer: {
     fontSize: fontSizes.sm,
+    fontVariant: ['tabular-nums'],
     color: colors.textSecondary,
   },
   resendAction: {
