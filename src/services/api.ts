@@ -190,5 +190,6 @@ export const mapThread = (thread: ApiThread, myUserId: string): ChatThread => {
     membersCount: thread.membersCount,
     members,
     messages: thread.lastMessage ? [mapMessage(thread.lastMessage)] : [],
+    lastMessageAt: new Date(thread.lastMessageAt).getTime(),
   };
 };

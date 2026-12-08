@@ -12,4 +12,6 @@ export const threadPreview = (thread: ChatThread): string => {
 };
 
 export const threadTimestamp = (thread: ChatThread): number =>
-  thread.messages[thread.messages.length - 1]?.timestamp ?? 0;
+  thread.messages[thread.messages.length - 1]?.timestamp ??
+  thread.lastMessageAt ??
+  0;

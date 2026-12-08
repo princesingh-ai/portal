@@ -32,6 +32,8 @@ export interface ChatThread {
   members: Record<string, string>;
   /** Last message on the list screen; full history once the thread is opened. */
   messages: Message[];
+  /** Epoch millis of the thread's last activity, even when it has no messages. */
+  lastMessageAt?: number;
 }
 
 /** The signed-in user returned by the backend. */
