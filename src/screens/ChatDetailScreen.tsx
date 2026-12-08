@@ -30,8 +30,11 @@ import {
   type ReplyPreview,
 } from '../components/ChatMessageBubble';
 import type {ChatStackParamList} from '../navigation/types';
+import {uploadMedia} from '../services/api';
 import {useAuthStore} from '../store/useAuthStore';
 import {useChatStore, useThread} from '../store/useChatStore';
+import type {MessageAttachment} from '../store/useChatStore';
+import {toast} from '../store/useToastStore';
 import {
   colors,
   layout,
@@ -58,6 +61,17 @@ type Row =
 const AT_BOTTOM_THRESHOLD = 24;
 /** Same sender inside this window is rendered as one tight bubble group. */
 const GROUP_WINDOW = 2 * 60_000;
+
+/** Short label for a quoted or replied-to message. */
+const previewOf = (message: Message) =>
+  message.text ||
+  (message.type === 'audio'
+    ? 'Voice note'
+    : message.type === 'gif'
+    ? 'GIF'
+    : message.mediaUrl
+    ? 'Photo'
+    : '');
 
 const DateDivider = memo(function DateDivider({label}: {label: string}) {
   return (
@@ -177,7 +191,7 @@ export function ChatDetailScreen({
               quoted.senderId === myUserId
                 ? 'You'
                 : thread.members[quoted.senderId] ?? 'Member',
-            text: quoted.text || (quoted.mediaUrl ? 'Photo' : ''),
+            text: previewOf(quoted),
           }
         : null;
 
@@ -293,6 +307,43 @@ export function ChatDetailScreen({
     }
   }, [draft, replyingTo, sendMessage, threadId]);
 
+  const sendAttachment = useCallback(
+    async (attachment: MessageAttachment) => {
+      const replyToId = replyingTo?.id;
+      setReplyingTo(null);
+      const sent = await sendMessage(threadId, '', replyToId, attachment);
+      if (!sent) {
+        toast('Could not send that. Check your connection.');
+      }
+    },
+    [replyingTo, sendMessage, threadId],
+  );
+
+  const handleSendGif = useCallback(
+    (url: string) => sendAttachment({type: 'gif', mediaUrl: url}),
+    [sendAttachment],
+  );
+
+  const handleSendAudio = useCallback(
+    async (uri: string, durationMs: number) => {
+      try {
+        const mediaUrl = await uploadMedia(
+          uri,
+          `voice-${Date.now()}.m4a`,
+          'audio/m4a',
+        );
+        await sendAttachment({type: 'audio', mediaUrl, durationMs});
+      } catch (error) {
+        toast(
+          error instanceof Error
+            ? error.message
+            : 'Could not upload voice note.',
+        );
+      }
+    },
+    [sendAttachment],
+  );
+
   if (!thread) {
     return <View style={styles.root} />;
   }
@@ -303,9 +354,7 @@ export function ChatDetailScreen({
       ? 'You'
       : thread.members[replyingTo.senderId] ?? 'Member'
     : '';
-  const replyText = replyingTo
-    ? replyingTo.text || (replyingTo.mediaUrl ? 'Photo' : '')
-    : '';
+  const replyText = replyingTo ? previewOf(replyingTo) : '';
 
   return (
     <View style={styles.root}>
@@ -416,6 +465,8 @@ export function ChatDetailScreen({
           value={draft}
           onChangeText={setDraft}
           onSend={handleSend}
+          onSendAudio={handleSendAudio}
+          onSendGif={handleSendGif}
           bottomInset={keyboardOpen ? 0 : insets.bottom}
         />
       </KeyboardAvoidingView>

@@ -30,6 +30,9 @@ export type ApiMessage = {
   threadId: string;
   senderId: string;
   text: string;
+  type?: string;
+  mediaUrl?: string | null;
+  durationMs?: number | null;
   status: ApiMessageStatus;
   replyToId: string | null;
   createdAt: string;
@@ -159,10 +162,36 @@ export const mapMessage = (message: ApiMessage): Message => ({
   threadId: message.threadId,
   senderId: message.senderId,
   text: message.text,
+  type:
+    message.type === 'audio' || message.type === 'gif' ? message.type : 'text',
   timestamp: new Date(message.createdAt).getTime(),
   status: message.status.toLowerCase() as MessageStatus,
+  mediaUrl: message.mediaUrl ?? undefined,
+  durationMs: message.durationMs ?? undefined,
   replyToId: message.replyToId ?? undefined,
 });
+
+/** Uploads a local file (voice note) and returns its public URL. */
+export async function uploadMedia(
+  uri: string,
+  name: string,
+  mimeType: string,
+): Promise<string> {
+  const form = new FormData();
+  // React Native's FormData accepts a {uri, name, type} file descriptor.
+  form.append('file', {uri, name, type: mimeType} as unknown as Blob);
+
+  const response = await fetch(`${API_URL}/api/uploads`, {
+    method: 'POST',
+    headers: authToken ? {Authorization: `Bearer ${authToken}`} : {},
+    body: form,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.url) {
+    throw new Error(data?.error ?? 'Could not upload the file.');
+  }
+  return data.url as string;
+}
 
 export const mapThread = (thread: ApiThread, myUserId: string): ChatThread => {
   // The UI names direct chats after the other person and never lists you in

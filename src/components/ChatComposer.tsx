@@ -1,6 +1,15 @@
-import React, {useCallback, useEffect, useState} from 'react';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import AudioRecorderPlayer from 'react-native-audio-recorder-player';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -11,7 +20,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import {toast} from '../store/useToastStore';
 import {colors, shadow, spacing, type as fontSizes} from '../theme';
+import {GiphySheet} from './GiphySheet';
 
 const formatDuration = (seconds: number) => {
   const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -23,6 +34,8 @@ type ChatComposerProps = {
   value: string;
   onChangeText: (text: string) => void;
   onSend: () => void;
+  onSendAudio: (uri: string, durationMs: number) => void;
+  onSendGif: (url: string) => void;
   bottomInset?: number;
 };
 
@@ -30,10 +43,15 @@ export function ChatComposer({
   value,
   onChangeText,
   onSend,
+  onSendAudio,
+  onSendGif,
   bottomInset = 0,
 }: ChatComposerProps) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [gifOpen, setGifOpen] = useState(false);
+  const recorder = useRef(new AudioRecorderPlayer()).current;
+  const elapsedRef = useRef(0);
 
   const typing = !recording && value.trim().length > 0;
   const action = recording ? 'stop' : typing ? 'send' : 'mic';
@@ -76,20 +94,56 @@ export function ChatComposer({
       : withTiming(1, {duration: 160});
   }, [pulse, recording]);
 
-  // The timer only runs while a voice note is being held.
-  useEffect(() => {
-    if (!recording) {
-      setElapsed(0);
-      return;
-    }
-    const id = setInterval(() => setElapsed(seconds => seconds + 1), 1000);
-    return () => clearInterval(id);
-  }, [recording]);
-
   const dotStyle = useAnimatedStyle(() => ({opacity: pulse.value}));
 
-  const stopRecording = useCallback(() => setRecording(false), []);
-  const startRecording = useCallback(() => setRecording(true), []);
+  const startRecording = useCallback(async () => {
+    if (Platform.OS === 'android') {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+      );
+      if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+        toast('Microphone permission is needed for voice notes.');
+        return;
+      }
+    }
+
+    try {
+      await recorder.startRecorder();
+      elapsedRef.current = 0;
+      setElapsed(0);
+      setRecording(true);
+      recorder.addRecordBackListener(event => {
+        elapsedRef.current = event.currentPosition;
+        setElapsed(Math.floor(event.currentPosition / 1000));
+      });
+    } catch {
+      toast('Could not start recording.');
+    }
+  }, [recorder]);
+
+  const stopRecording = useCallback(async () => {
+    setRecording(false);
+    setElapsed(0);
+    recorder.removeRecordBackListener();
+
+    try {
+      const uri = await recorder.stopRecorder();
+      // Ignore taps that never became a real voice note.
+      if (uri && elapsedRef.current > 400) {
+        onSendAudio(uri, elapsedRef.current);
+      }
+    } catch {
+      toast('Could not finish the recording.');
+    }
+  }, [onSendAudio, recorder]);
+
+  useEffect(
+    () => () => {
+      recorder.removeRecordBackListener();
+      recorder.stopRecorder().catch(() => {});
+    },
+    [recorder],
+  );
 
   const handleSend = useCallback(() => {
     if (typing) {
@@ -135,6 +189,15 @@ export function ChatComposer({
               hitSlop={spacing.sm}
               style={styles.circle}>
               <Ionicons name="attach" size={20} color={colors.textSecondary} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send a GIF"
+              hitSlop={spacing.sm}
+              onPress={() => setGifOpen(true)}
+              style={styles.gifButton}>
+              <Text style={styles.gifText}>GIF</Text>
             </Pressable>
 
             <TextInput
@@ -197,6 +260,15 @@ export function ChatComposer({
           </Animated.View>
         </Pressable>
       </View>
+
+      <GiphySheet
+        visible={gifOpen}
+        onClose={() => setGifOpen(false)}
+        onPick={url => {
+          setGifOpen(false);
+          onSendGif(url);
+        }}
+      />
     </View>
   );
 }
@@ -239,6 +311,21 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     fontSize: fontSizes.md,
     color: colors.textPrimary,
+  },
+  gifButton: {
+    height: 30,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.textSecondary,
+  },
+  gifText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+    color: colors.textSecondary,
   },
   actionPill: {
     minWidth: 56,

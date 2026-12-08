@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import FastImage from 'react-native-fast-image';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
   FadeInUp,
@@ -19,6 +20,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import {useAudioStore} from '../store/useAudioStore';
 import {
   colors,
   layout,
@@ -32,6 +34,14 @@ import {formatClock} from '../utils/time';
 
 const REPLY_THRESHOLD = 60;
 const EMOJIS = ['❤️', '😂', '👍', '🔥'];
+const WAVEFORM = [8, 14, 20, 11, 24, 16, 9, 18, 26, 13, 7, 19, 23, 12, 17, 22];
+
+const formatDuration = (ms: number) => {
+  const total = Math.max(0, Math.round(ms / 1000));
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(
+    total % 60,
+  ).padStart(2, '0')}`;
+};
 
 export type ReplyPreview = {
   name: string;
@@ -102,6 +112,72 @@ function ReactionPicker({onPick}: {onPick: (emoji: string) => void}) {
         </Pressable>
       ))}
     </Animated.View>
+  );
+}
+
+function AudioContent({message, mine}: {message: Message; mine: boolean}) {
+  const playing = useAudioStore(state => state.playingId === message.id);
+  const position = useAudioStore(state =>
+    state.playingId === message.id ? state.positionMs : 0,
+  );
+  const liveDuration = useAudioStore(state =>
+    state.playingId === message.id ? state.durationMs : 0,
+  );
+  const play = useAudioStore(state => state.play);
+  const stop = useAudioStore(state => state.stop);
+
+  const duration = liveDuration || message.durationMs || 0;
+  const progress = duration > 0 ? Math.min(1, position / duration) : 0;
+
+  const toggle = useCallback(() => {
+    if (playing) {
+      stop();
+    } else if (message.mediaUrl) {
+      play(message.id, message.mediaUrl);
+    }
+  }, [message.id, message.mediaUrl, play, playing, stop]);
+
+  const activeBar = mine ? colors.onAccent : colors.accentPrimary;
+  const idleBar = mine ? 'rgba(255,255,255,0.35)' : colors.border;
+
+  return (
+    <View style={styles.audioRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={playing ? 'Pause voice note' : 'Play voice note'}
+        hitSlop={spacing.sm}
+        onPress={toggle}
+        style={[
+          styles.audioButton,
+          mine ? styles.audioButtonMine : styles.audioButtonTheirs,
+        ]}>
+        <Ionicons
+          name={playing ? 'pause' : 'play'}
+          size={16}
+          color={mine ? colors.accentPrimary : colors.onAccent}
+        />
+      </Pressable>
+
+      <View style={styles.waveform}>
+        {WAVEFORM.map((height, index) => (
+          <View
+            key={index}
+            style={[
+              styles.waveBar,
+              {
+                height,
+                backgroundColor:
+                  index / WAVEFORM.length <= progress ? activeBar : idleBar,
+              },
+            ]}
+          />
+        ))}
+      </View>
+
+      <Text style={[styles.audioTime, mine && styles.audioTimeMine]}>
+        {formatDuration(playing ? position : duration)}
+      </Text>
+    </View>
   );
 }
 
@@ -244,7 +320,29 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             </View>
           ) : null}
 
-          {message.mediaUrl ? (
+          {message.type === 'gif' && message.mediaUrl ? (
+            <View style={styles.mediaWrap}>
+              <FastImage
+                source={{uri: message.mediaUrl, priority: 'normal'}}
+                style={styles.media}
+                objectFit="cover"
+              />
+              <View style={styles.mediaMeta}>
+                <Text style={styles.mediaTime}>
+                  {formatClock(message.timestamp)}
+                </Text>
+                {mine ? (
+                  <Ticks
+                    status={message.status}
+                    size={12}
+                    color={colors.onAccent}
+                  />
+                ) : null}
+              </View>
+            </View>
+          ) : message.type === 'audio' && message.mediaUrl ? (
+            <AudioContent message={message} mine={mine} />
+          ) : message.mediaUrl ? (
             <View style={styles.mediaWrap}>
               <Image
                 source={{uri: message.mediaUrl}}
@@ -273,7 +371,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
             </Text>
           ) : null}
 
-          {message.mediaUrl ? null : (
+          {message.mediaUrl && message.type !== 'audio' ? null : (
             <View style={styles.meta}>
               <Text style={[styles.metaText, mine && styles.metaTextMine]}>
                 {formatClock(message.timestamp)}
@@ -410,6 +508,43 @@ const styles = StyleSheet.create({
   mediaTime: {
     fontSize: 10,
     color: colors.onAccent,
+  },
+  audioRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 2,
+  },
+  audioButton: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  audioButtonMine: {
+    backgroundColor: colors.onAccent,
+  },
+  audioButtonTheirs: {
+    backgroundColor: colors.accentPrimary,
+  },
+  waveform: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    height: 28,
+  },
+  waveBar: {
+    width: 2.5,
+    borderRadius: 2,
+  },
+  audioTime: {
+    fontSize: 10,
+    fontVariant: ['tabular-nums'],
+    color: colors.textSecondary,
+  },
+  audioTimeMine: {
+    color: colors.accentLight,
   },
   quote: {
     borderLeftWidth: 3,

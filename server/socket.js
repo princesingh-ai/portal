@@ -49,12 +49,28 @@ function registerSocketHandlers(io) {
       try {
         const threadId = payload?.threadId;
         const text = String(payload?.text ?? '').trim();
+        const type = String(payload?.type ?? 'text').toLowerCase();
+        const mediaUrl =
+          typeof payload?.mediaUrl === 'string' ? payload.mediaUrl : null;
+        const durationMs = Number.isFinite(payload?.durationMs)
+          ? Math.round(payload.durationMs)
+          : null;
         const replyToId =
           typeof payload?.replyToId === 'string'
             ? payload.replyToId
             : undefined;
-        if (!threadId || !text) {
-          return ack?.({error: 'threadId and text are required.'});
+
+        if (!threadId) {
+          return ack?.({error: 'threadId is required.'});
+        }
+        if (!['text', 'audio', 'gif'].includes(type)) {
+          return ack?.({error: 'Unknown message type.'});
+        }
+        if (type === 'text' && !text) {
+          return ack?.({error: 'Message text is required.'});
+        }
+        if (type !== 'text' && !mediaUrl) {
+          return ack?.({error: 'Attachment URL is required.'});
         }
         if (text.length > 4000) {
           return ack?.({error: 'Message is too long.'});
@@ -64,7 +80,15 @@ function registerSocketHandlers(io) {
         }
 
         const message = await prisma.message.create({
-          data: {threadId, senderId: userId, text, replyToId},
+          data: {
+            threadId,
+            senderId: userId,
+            text,
+            type,
+            mediaUrl,
+            durationMs,
+            replyToId,
+          },
         });
         await prisma.thread.update({
           where: {id: threadId},

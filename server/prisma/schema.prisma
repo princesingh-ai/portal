@@ -79,13 +79,16 @@ model ThreadMember {
 }
 
 model Message {
-  id        String        @id @default(cuid())
-  threadId  String
-  senderId  String
-  text      String
-  status    MessageStatus @default(SENT)
-  replyToId String?
-  createdAt DateTime      @default(now())
+  id         String        @id @default(cuid())
+  threadId   String
+  senderId   String
+  text       String
+  type       String        @default("text") // 'text' | 'audio' | 'gif'
+  mediaUrl   String?
+  durationMs Int?
+  status     MessageStatus @default(SENT)
+  replyToId  String?
+  createdAt  DateTime      @default(now())
 
   thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
