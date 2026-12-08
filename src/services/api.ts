@@ -1,5 +1,3 @@
-import {Platform} from 'react-native';
-
 import type {
   ChatCategory,
   ChatThread,
@@ -16,12 +14,8 @@ import type {
   UserProfile,
 } from '../types';
 
-/**
- * Android emulators reach the host machine through 10.0.2.2; localhost points
- * at the emulator itself. iOS simulators share the host network.
- */
-export const API_URL =
-  Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+/** Live backend used by the release build (REST and sockets). */
+export const API_URL = 'http://54.206.47.53:3000';
 
 let authToken: string | null = null;
 
