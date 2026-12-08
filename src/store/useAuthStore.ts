@@ -27,6 +27,8 @@ type AuthState = {
   verifyOtp: (otp: string) => Promise<boolean>;
   changeEmail: () => void;
   clearError: () => void;
+  /** Refreshes the cached session after a profile edit and persists it. */
+  updateUser: (user: SessionUser) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -92,6 +94,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   changeEmail: () => set({pendingEmail: null, error: null}),
   clearError: () => set({error: null}),
+
+  updateUser: async user => {
+    const token = get().token;
+    set({user});
+    if (token) {
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({token, user}));
+    }
+  },
 
   signOut: async () => {
     setAuthToken(null);
