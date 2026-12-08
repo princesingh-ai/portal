@@ -2,6 +2,7 @@ const {prisma} = require('./prisma');
 const {verifyToken} = require('./auth');
 
 const roomFor = threadId => `thread:${threadId}`;
+const userRoom = userId => `user:${userId}`;
 
 const isMember = (threadId, userId) =>
   prisma.threadMember
@@ -26,6 +27,9 @@ function registerSocketHandlers(io) {
 
   io.on('connection', socket => {
     const userId = socket.data.userId;
+    // Personal room so a brand-new thread can reach this user before it is
+    // in their thread list.
+    socket.join(userRoom(userId));
 
     socket.on('join_threads', async (_payload, ack) => {
       try {
@@ -111,4 +115,4 @@ function registerSocketHandlers(io) {
   });
 }
 
-module.exports = {registerSocketHandlers};
+module.exports = {registerSocketHandlers, userRoom};

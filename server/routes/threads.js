@@ -2,6 +2,7 @@ const express = require('express');
 
 const {prisma} = require('../prisma');
 const {requireAuth} = require('../auth');
+const {userRoom} = require('../socket');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -94,7 +95,39 @@ router.post('/direct', async (req, res) => {
       category: 'team',
       members: {create: [{userId}, {userId: otherId}]},
     },
+    include: {
+      members: {
+        include: {
+          user: {select: {id: true, name: true, email: true}},
+        },
+      },
+    },
   });
+
+  // Same shape as a GET /threads row so the client can insert it directly.
+  const payload = {
+    id: thread.id,
+    name: thread.name,
+    avatarUrl: null,
+    isGroup: thread.isGroup,
+    category: thread.category,
+    lastMessageAt: thread.lastMessageAt,
+    unreadCount: 0,
+    membersCount: thread.members.length,
+    members: Object.fromEntries(
+      thread.members.map(({user}) => [user.id, user.name ?? user.email]),
+    ),
+    lastMessage: null,
+  };
+
+  // Both sides need the new room: the creator to send into it, the recipient
+  // to see it and receive live messages without a refresh.
+  req.app
+    .get('io')
+    ?.to(userRoom(otherId))
+    .to(userRoom(userId))
+    .emit('thread_created', payload);
+
   res.status(201).json({id: thread.id});
 });
 
