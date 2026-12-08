@@ -87,7 +87,7 @@ export function GiphySheet({visible, onClose, onPick}: GiphySheetProps) {
         <FastImage
           source={{uri: item.images.fixed_width.url, priority: 'normal'}}
           style={styles.gif}
-          objectFit="cover"
+          resizeMode="cover"
         />
       </Pressable>
     ),
