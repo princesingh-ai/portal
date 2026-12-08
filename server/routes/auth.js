@@ -4,6 +4,7 @@ const nodemailer = require('nodemailer');
 
 const {prisma} = require('../prisma');
 const {signToken} = require('../auth');
+const {uniqueUsername} = require('../usernames');
 
 const router = express.Router();
 
@@ -76,12 +77,38 @@ router.post('/verify-otp', async (req, res) => {
   }
   await prisma.otp.deleteMany({where: {email}});
 
-  const user = await prisma.user.upsert({
+  const existing = await prisma.user.findUnique({
     where: {email},
-    create: {email},
-    update: {},
-    select: {id: true, email: true, name: true, avatarUrl: true},
+    select: {id: true, username: true},
   });
+
+  // Accounts that predate usernames get one on their next login.
+  const user = existing
+    ? await prisma.user.update({
+        where: {email},
+        data: existing.username
+          ? {}
+          : {username: await uniqueUsername(prisma, email)},
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          username: true,
+          bio: true,
+          avatarUrl: true,
+        },
+      })
+    : await prisma.user.create({
+        data: {email, username: await uniqueUsername(prisma, email)},
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          username: true,
+          bio: true,
+          avatarUrl: true,
+        },
+      });
 
   res.json({token: signToken(user), user});
 });

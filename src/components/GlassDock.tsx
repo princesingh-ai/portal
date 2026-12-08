@@ -18,6 +18,7 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 const ICONS: Record<string, {active: IconName; inactive: IconName}> = {
   Home: {active: 'home', inactive: 'home-outline'},
+  Discover: {active: 'compass', inactive: 'compass-outline'},
   Chats: {active: 'chatbubbles', inactive: 'chatbubbles-outline'},
   Rooms: {active: 'mic', inactive: 'mic-outline'},
   Profile: {active: 'person', inactive: 'person-outline'},

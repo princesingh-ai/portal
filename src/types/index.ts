@@ -39,7 +39,44 @@ export interface SessionUser {
   id: string;
   email: string;
   name: string | null;
+  username?: string | null;
+  bio?: string | null;
   avatarUrl: string | null;
+}
+
+/** How the signed-in user relates to someone in search or on a profile. */
+export type FriendshipStatus =
+  | 'none'
+  | 'pending'
+  | 'incoming'
+  | 'friends'
+  | 'self';
+
+/** Another user as returned by the social endpoints. */
+export interface SocialUser {
+  id: string;
+  name: string | null;
+  username: string | null;
+  avatarUrl: string | null;
+  bio: string | null;
+  friendshipStatus: FriendshipStatus;
+  /** Present on incoming search hits so the request can be accepted inline. */
+  requestId?: string | null;
+}
+
+/** A pending incoming friend request. */
+export interface FriendRequest {
+  id: string;
+  createdAt: string;
+  user: Omit<SocialUser, 'friendshipStatus'>;
+}
+
+/** Payload of GET /api/users/:id. */
+export interface UserProfile extends Omit<SocialUser, 'friendshipStatus'> {
+  isSelf: boolean;
+  friendsCount: number;
+  friendshipStatus: FriendshipStatus;
+  posts: Post[];
 }
 
 /** Hub feed post type, matching the Prisma enum. */

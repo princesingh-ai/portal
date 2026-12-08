@@ -62,6 +62,42 @@ router.get('/', async (req, res) => {
   res.json(threads);
 });
 
+router.post('/direct', async (req, res) => {
+  const userId = req.user.id;
+  const otherId = String(req.body?.userId ?? '');
+  if (!otherId || otherId === userId) {
+    return res.status(400).json({error: 'Pick someone else to message.'});
+  }
+
+  const other = await prisma.user.findUnique({
+    where: {id: otherId},
+    select: {id: true},
+  });
+  if (!other) {
+    return res.status(404).json({error: 'User not found.'});
+  }
+
+  const existing = await prisma.thread.findFirst({
+    where: {
+      isGroup: false,
+      AND: [{members: {some: {userId}}}, {members: {some: {userId: otherId}}}],
+    },
+    orderBy: {lastMessageAt: 'desc'},
+  });
+  if (existing) {
+    return res.json({id: existing.id});
+  }
+
+  const thread = await prisma.thread.create({
+    data: {
+      isGroup: false,
+      category: 'team',
+      members: {create: [{userId}, {userId: otherId}]},
+    },
+  });
+  res.status(201).json({id: thread.id});
+});
+
 router.get('/:id/messages', async (req, res) => {
   const {id: threadId} = req.params;
   const membership = await prisma.threadMember.findUnique({

@@ -10,6 +10,7 @@ const {router: authRouter} = require('./routes/auth');
 const threadsRouter = require('./routes/threads');
 const hubRouter = require('./routes/hub');
 const roomsRouter = require('./routes/rooms');
+const usersRouter = require('./routes/users');
 const {registerSocketHandlers} = require('./socket');
 
 const app = express();
@@ -20,6 +21,7 @@ app.get('/health', (_req, res) => res.json({ok: true}));
 app.use('/api/auth', authRouter);
 app.use('/threads', threadsRouter);
 app.use('/api/rooms', roomsRouter);
+app.use('/api/users', usersRouter);
 app.use('/api', hubRouter);
 
 app.use((err, _req, res, _next) => {

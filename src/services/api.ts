@@ -3,6 +3,7 @@ import {Platform} from 'react-native';
 import type {
   ChatCategory,
   ChatThread,
+  FriendRequest,
   Message,
   MessageStatus,
   Post,
@@ -11,6 +12,8 @@ import type {
   Room,
   RoomCategory,
   SessionUser,
+  SocialUser,
+  UserProfile,
 } from '../types';
 
 /**
@@ -52,7 +55,7 @@ export type ApiThread = {
 };
 
 type RequestOptions = {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
 };
 
@@ -89,6 +92,44 @@ export const verifyOtp = (email: string, otp: string) =>
   });
 
 export const getMe = () => request<Profile>('/api/me');
+
+export const updateProfile = (data: {
+  name?: string;
+  username?: string;
+  bio?: string;
+}) => request<SessionUser>('/api/users/profile', {method: 'PUT', body: data});
+
+export const searchUsers = (query: string) =>
+  request<SocialUser[]>(`/api/users/search?q=${encodeURIComponent(query)}`);
+
+export const sendFriendRequest = (userId: string) =>
+  request<{id: string; status: string}>('/api/users/friend-request', {
+    method: 'POST',
+    body: {userId},
+  });
+
+export const acceptFriendRequest = (requestId: string) =>
+  request<{id: string; status: string}>(
+    `/api/users/friend-request/${requestId}/accept`,
+    {method: 'POST'},
+  );
+
+export const declineFriendRequest = (requestId: string) =>
+  request<{ok: true}>(`/api/users/friend-request/${requestId}`, {
+    method: 'DELETE',
+  });
+
+export const getFriends = () => request<SocialUser[]>('/api/users/friends');
+
+export const getFriendRequests = () =>
+  request<FriendRequest[]>('/api/users/requests');
+
+export const getUserProfile = (userId: string) =>
+  request<UserProfile>(`/api/users/${userId}`);
+
+/** Returns the existing direct thread with this user, or creates one. */
+export const getOrCreateDirectThread = (userId: string) =>
+  request<{id: string}>('/threads/direct', {method: 'POST', body: {userId}});
 
 export const createPost = (content: string, type: PostType = 'TEXT') =>
   request<Post>('/api/posts', {
