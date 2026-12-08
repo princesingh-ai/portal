@@ -577,7 +577,7 @@ const styles = StyleSheet.create({
     height: 48,
     paddingHorizontal: spacing.xl,
     borderRadius: radii.pill,
-    backgroundColor: colors.roomIndigo,
+    backgroundColor: colors.accentPrimary,
     ...shadow.dock,
   },
   fabPressed: {

@@ -42,7 +42,6 @@ export const colors = {
   // Live audio rooms: warm cream canvas with Clubhouse-style accents.
   roomCanvas: '#FDFBF7',
   roomBlue: '#2F6BFF',
-  roomIndigo: '#5B4BE8',
   roomGreen: '#3DDC84',
   roomGreenGlow: 'rgba(61, 220, 132, 0.18)',
   gold: '#D9A441',
