@@ -1,7 +1,7 @@
 import axios from 'axios';
 import {create} from 'zustand';
 
-import {API_URL} from '../services/api';
+import {API_URL, createPost as apiCreatePost} from '../services/api';
 import type {Post, UserActivity} from '../types';
 import {useAuthStore} from './useAuthStore';
 
@@ -25,10 +25,13 @@ type HubState = {
   likedPostIds: string[];
   loadingFeed: boolean;
   loadingStreaks: boolean;
+  /** The optimistic post that should slide into the feed. */
+  justCreatedId: string | null;
   error: string | null;
   fetchFeed: () => Promise<void>;
   fetchStreaks: () => Promise<void>;
   refresh: () => Promise<void>;
+  createPost: (content: string) => Promise<boolean>;
   toggleLike: (postId: string) => void;
   reset: () => void;
 };
@@ -39,6 +42,7 @@ export const useHubStore = create<HubState>((set, get) => ({
   likedPostIds: [],
   loadingFeed: false,
   loadingStreaks: false,
+  justCreatedId: null,
   error: null,
 
   fetchFeed: async () => {
@@ -75,6 +79,50 @@ export const useHubStore = create<HubState>((set, get) => ({
     await Promise.all([get().fetchFeed(), get().fetchStreaks()]);
   },
 
+  createPost: async content => {
+    const author = useAuthStore.getState().user;
+    const optimisticId = `local-${Date.now()}`;
+    const optimistic: Post = {
+      id: optimisticId,
+      authorId: author?.id ?? '',
+      content,
+      type: 'TEXT',
+      createdAt: new Date().toISOString(),
+      author: {
+        id: author?.id ?? '',
+        name: author?.name ?? null,
+        avatarUrl: author?.avatarUrl ?? null,
+      },
+      authorName: author?.name?.trim() || 'You',
+    };
+
+    set(state => ({
+      posts: [optimistic, ...state.posts],
+      justCreatedId: optimisticId,
+      error: null,
+    }));
+
+    try {
+      const created = await apiCreatePost(content);
+      // shortcut: the optimistic row keeps its local id until the next feed
+      // refresh, so the slide-in is not interrupted by a remount.
+      set(state => ({
+        posts: state.posts.map(post =>
+          post.id === optimisticId ? {...created, id: optimisticId} : post,
+        ),
+        justCreatedId: null,
+      }));
+      return true;
+    } catch (error) {
+      set(state => ({
+        posts: state.posts.filter(post => post.id !== optimisticId),
+        justCreatedId: null,
+        error: messageOf(error),
+      }));
+      return false;
+    }
+  },
+
   toggleLike: postId => {
     set(state => ({
       likedPostIds: state.likedPostIds.includes(postId)
@@ -90,6 +138,7 @@ export const useHubStore = create<HubState>((set, get) => ({
       likedPostIds: [],
       loadingFeed: false,
       loadingStreaks: false,
+      justCreatedId: null,
       error: null,
     }),
 }));

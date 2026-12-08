@@ -5,6 +5,8 @@ import type {
   ChatThread,
   Message,
   MessageStatus,
+  Post,
+  PostType,
   Profile,
   Room,
   RoomCategory,
@@ -87,6 +89,12 @@ export const verifyOtp = (email: string, otp: string) =>
   });
 
 export const getMe = () => request<Profile>('/api/me');
+
+export const createPost = (content: string, type: PostType = 'TEXT') =>
+  request<Post>('/api/posts', {
+    method: 'POST',
+    body: {content, type},
+  });
 
 const ROOM_CATEGORIES: RoomCategory[] = ['campus', 'startups', 'tech'];
 

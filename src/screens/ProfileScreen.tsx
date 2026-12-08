@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {
   useAnimatedStyle,
@@ -62,9 +63,11 @@ export function ProfileScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
 
   const scale = useSharedValue(1);
   const signOutStyle = useAnimatedStyle(() => ({
@@ -78,17 +81,27 @@ export function ProfileScreen() {
   const email = profile?.user.email ?? cachedUser?.email ?? '';
   const avatarUrl = profile?.user.avatarUrl ?? cachedUser?.avatarUrl;
 
-  const stats: {icon: IconName; label: string; value: number}[] = [
-    {icon: 'flame', label: 'day streak', value: profile?.currentStreak ?? 0},
+  const stats = [
     {
-      icon: 'document-text-outline',
-      label: 'total posts',
-      value: profile?.totalPosts ?? 0,
+      icon: 'flame' as IconName,
+      label: 'day streak',
+      value: profile?.currentStreak ?? 0,
+      tint: colors.accentPrimary,
+      iconStyle: styles.statIconWarm,
     },
     {
-      icon: 'flash-outline',
-      label: 'actions',
-      value: profile?.totalActions ?? 0,
+      icon: 'document-text-outline' as IconName,
+      label: 'total posts',
+      value: profile?.totalPosts ?? 0,
+      tint: colors.textPrimary,
+      iconStyle: styles.statIconPosts,
+    },
+    {
+      icon: 'ribbon-outline' as IconName,
+      label: 'badges',
+      value: profile?.badges.length ?? 0,
+      tint: colors.gold,
+      iconStyle: styles.statIconActions,
     },
   ];
 
@@ -130,6 +143,19 @@ export function ProfileScreen() {
             {email}
           </Text>
         </View>
+
+        {profile ? (
+          <View style={styles.memberBadge}>
+            <Ionicons
+              name={profile.team ? 'people-outline' : 'rocket-outline'}
+              size={13}
+              color={colors.accentPrimary}
+            />
+            <Text style={styles.memberBadgeText}>
+              {profile.team ?? 'Solo Founder'}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {loading && !profile ? (
@@ -152,7 +178,9 @@ export function ProfileScreen() {
       <View style={styles.statsRow}>
         {stats.map(stat => (
           <View key={stat.label} style={styles.statCard}>
-            <Ionicons name={stat.icon} size={18} color={colors.accentPrimary} />
+            <View style={[styles.statIcon, stat.iconStyle]}>
+              <Ionicons name={stat.icon} size={17} color={stat.tint} />
+            </View>
             <Text style={styles.statValue}>{stat.value}</Text>
             <Text style={styles.statLabel}>{stat.label}</Text>
           </View>
@@ -262,6 +290,22 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.sm,
     color: colors.textSecondary,
   },
+  memberBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  memberBadgeText: {
+    fontSize: fontSizes.xs,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+    color: colors.accentPrimary,
+  },
   loader: {
     marginTop: spacing.lg,
   },
@@ -298,8 +342,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     ...shadow.card,
   },
+  statIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statIconWarm: {
+    backgroundColor: colors.surfaceHighlight,
+  },
+  statIconPosts: {
+    backgroundColor: colors.iconCircle,
+  },
+  statIconActions: {
+    backgroundColor: colors.goldSoft,
+  },
   statValue: {
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
     fontSize: fontSizes.xl,
     fontWeight: '800',
     letterSpacing: -0.5,
@@ -369,16 +429,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    height: 54,
-    marginTop: spacing.xl,
+    height: 56,
+    marginTop: spacing.xxl,
     borderRadius: radii.pill,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+    ...shadow.card,
   },
   signOutText: {
     fontSize: fontSizes.md,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.2,
     color: colors.danger,
   },
 });

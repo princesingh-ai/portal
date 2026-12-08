@@ -104,4 +104,6 @@ export interface Profile {
   currentStreak: number;
   totalActions: number;
   badges: ProfileBadge[];
+  /** Name of the user's team thread, or null for a solo founder. */
+  team: string | null;
 }
