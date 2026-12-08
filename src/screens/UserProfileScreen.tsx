@@ -22,6 +22,7 @@ import type {RootStackParamList} from '../navigation/types';
 import {getUserProfile} from '../services/api';
 import {useHubStore} from '../store/useHubStore';
 import {useSocialStore} from '../store/useSocialStore';
+import {toast} from '../store/useToastStore';
 import {
   colors,
   layout,
@@ -88,12 +89,16 @@ export function UserProfileScreen({
   }, [navigation, startDM, userId]);
 
   const addFriend = useCallback(async () => {
-    setBusy(true);
-    await sendRequest(userId);
-    setBusy(false);
     setProfile(current =>
       current ? {...current, friendshipStatus: 'pending'} : current,
     );
+    const ok = await sendRequest(userId);
+    if (!ok) {
+      setProfile(current =>
+        current ? {...current, friendshipStatus: 'none'} : current,
+      );
+      toast(useSocialStore.getState().error ?? 'Could not send request.');
+    }
   }, [sendRequest, userId]);
 
   const name = profile?.name?.trim() || 'Projectile member';

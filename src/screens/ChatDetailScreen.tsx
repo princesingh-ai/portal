@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  InteractionManager,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -94,9 +95,13 @@ export function ChatDetailScreen({
   const atBottom = useRef(true);
   const previousNewest = useRef<string | null>(null);
 
+  // Let the push animation finish before touching the store or the network.
   useEffect(() => {
-    markRead(threadId);
-    fetchMessages(threadId);
+    const task = InteractionManager.runAfterInteractions(() => {
+      markRead(threadId);
+      fetchMessages(threadId);
+    });
+    return () => task.cancel();
   }, [fetchMessages, markRead, threadId]);
 
   // A different conversation should never inherit reply/picker state.
@@ -354,7 +359,8 @@ export function ChatDetailScreen({
             renderItem={renderItem}
             keyExtractor={rowKey}
             inverted
-            estimatedItemSize={56}
+            estimatedItemSize={64}
+            drawDistance={600}
             onScroll={handleScroll}
             scrollEventThrottle={32}
             keyboardShouldPersistTaps="handled"

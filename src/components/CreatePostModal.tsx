@@ -69,113 +69,116 @@ export function CreatePostModal({
   return (
     <Modal
       visible={visible}
-      transparent
       animationType="fade"
       statusBarTranslucent
       onRequestClose={close}>
-      <Animated.View entering={SlideInDown.duration(280)} style={styles.sheet}>
-        <KeyboardAvoidingView
-          style={layout.fill}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <View
-            style={[
-              styles.content,
-              {
-                paddingTop: insets.top + spacing.md,
-                paddingBottom: insets.bottom + spacing.lg,
-              },
-            ]}>
-            <View style={styles.header}>
+      {visible ? (
+        <Animated.View
+          entering={SlideInDown.duration(280)}
+          style={styles.sheet}>
+          <KeyboardAvoidingView
+            style={layout.fill}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <View
+              style={[
+                styles.content,
+                {
+                  paddingTop: insets.top + spacing.md,
+                  paddingBottom: insets.bottom + spacing.lg,
+                },
+              ]}>
+              <View style={styles.header}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close new post"
+                  hitSlop={spacing.sm}
+                  onPress={close}
+                  style={({pressed}) => [
+                    styles.close,
+                    pressed && styles.pressed,
+                  ]}>
+                  <Ionicons name="close" size={23} color={colors.textPrimary} />
+                </Pressable>
+                <Text style={styles.headerTitle}>New post</Text>
+                <View style={styles.headerSpacer} />
+              </View>
+
+              <Text style={styles.title}>What's on{'\n'}your mind?</Text>
+
+              <View style={styles.authorRow}>
+                <Avatar name={displayName} url={user?.avatarUrl} size={40} />
+                <View>
+                  <Text style={styles.authorName}>{displayName}</Text>
+                  <Text style={styles.authorMeta}>Sharing with the circle</Text>
+                </View>
+              </View>
+
+              <TextInput
+                value={content}
+                onChangeText={value => {
+                  setContent(value);
+                  if (error) {
+                    setError(null);
+                  }
+                }}
+                placeholder="Share a win, a blocker, or a wild idea..."
+                placeholderTextColor={colors.textSecondary}
+                style={styles.input}
+                multiline
+                autoFocus
+                maxLength={MAX_LENGTH}
+                textAlignVertical="top"
+                accessibilityLabel="Post content"
+              />
+
+              <View style={styles.footerRow}>
+                <View
+                  accessibilityRole="button"
+                  accessibilityLabel="Photo attachments coming soon"
+                  accessibilityState={{disabled: true}}
+                  style={styles.attach}>
+                  <Ionicons
+                    name="image-outline"
+                    size={17}
+                    color={colors.textSecondary}
+                  />
+                  <Text style={styles.attachText}>Photos soon</Text>
+                </View>
+                <Text style={styles.count}>
+                  {content.length}/{MAX_LENGTH}
+                </Text>
+              </View>
+
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close new post"
-                hitSlop={spacing.sm}
-                onPress={close}
+                accessibilityLabel="Publish post"
+                accessibilityState={{disabled: !canPost}}
+                disabled={!canPost}
+                onPress={handlePost}
                 style={({pressed}) => [
-                  styles.close,
-                  pressed && styles.pressed,
+                  styles.postButton,
+                  !canPost && styles.postButtonDisabled,
+                  pressed && canPost && styles.pressed,
                 ]}>
-                <Ionicons name="close" size={23} color={colors.textPrimary} />
+                {submitting ? (
+                  <ActivityIndicator color={colors.onAccent} />
+                ) : (
+                  <>
+                    <Text style={styles.postText}>Post to the feed</Text>
+                    <Ionicons
+                      name="paper-plane"
+                      size={18}
+                      color={colors.onAccent}
+                    />
+                  </>
+                )}
               </Pressable>
-              <Text style={styles.headerTitle}>New post</Text>
-              <View style={styles.headerSpacer} />
             </View>
-
-            <Text style={styles.title}>What's on{'\n'}your mind?</Text>
-
-            <View style={styles.authorRow}>
-              <Avatar name={displayName} url={user?.avatarUrl} size={40} />
-              <View>
-                <Text style={styles.authorName}>{displayName}</Text>
-                <Text style={styles.authorMeta}>Sharing with the circle</Text>
-              </View>
-            </View>
-
-            <TextInput
-              value={content}
-              onChangeText={value => {
-                setContent(value);
-                if (error) {
-                  setError(null);
-                }
-              }}
-              placeholder="Share a win, a blocker, or a wild idea..."
-              placeholderTextColor={colors.textSecondary}
-              style={styles.input}
-              multiline
-              autoFocus
-              maxLength={MAX_LENGTH}
-              textAlignVertical="top"
-              accessibilityLabel="Post content"
-            />
-
-            <View style={styles.footerRow}>
-              <View
-                accessibilityRole="button"
-                accessibilityLabel="Photo attachments coming soon"
-                accessibilityState={{disabled: true}}
-                style={styles.attach}>
-                <Ionicons
-                  name="image-outline"
-                  size={17}
-                  color={colors.textSecondary}
-                />
-                <Text style={styles.attachText}>Photos soon</Text>
-              </View>
-              <Text style={styles.count}>
-                {content.length}/{MAX_LENGTH}
-              </Text>
-            </View>
-
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Publish post"
-              accessibilityState={{disabled: !canPost}}
-              disabled={!canPost}
-              onPress={handlePost}
-              style={({pressed}) => [
-                styles.postButton,
-                !canPost && styles.postButtonDisabled,
-                pressed && canPost && styles.pressed,
-              ]}>
-              {submitting ? (
-                <ActivityIndicator color={colors.onAccent} />
-              ) : (
-                <>
-                  <Text style={styles.postText}>Post to the feed</Text>
-                  <Ionicons
-                    name="paper-plane"
-                    size={18}
-                    color={colors.onAccent}
-                  />
-                </>
-              )}
-            </Pressable>
-          </View>
-        </KeyboardAvoidingView>
-      </Animated.View>
+          </KeyboardAvoidingView>
+        </Animated.View>
+      ) : null}
     </Modal>
   );
 }
