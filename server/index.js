@@ -9,6 +9,7 @@ const {prisma} = require('./prisma');
 const {router: authRouter} = require('./routes/auth');
 const threadsRouter = require('./routes/threads');
 const hubRouter = require('./routes/hub');
+const roomsRouter = require('./routes/rooms');
 const {registerSocketHandlers} = require('./socket');
 
 const app = express();
@@ -16,8 +17,9 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/health', (_req, res) => res.json({ok: true}));
-app.use('/auth', authRouter);
+app.use('/api/auth', authRouter);
 app.use('/threads', threadsRouter);
+app.use('/api/rooms', roomsRouter);
 app.use('/api', hubRouter);
 
 app.use((err, _req, res, _next) => {

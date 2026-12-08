@@ -8,7 +8,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-change-me';
 const JWT_TTL = process.env.JWT_TTL || '30d';
 
 const signToken = user =>
-  jwt.sign({phoneNumber: user.phoneNumber}, JWT_SECRET, {
+  jwt.sign({email: user.email}, JWT_SECRET, {
     subject: user.id,
     expiresIn: JWT_TTL,
   });
@@ -23,7 +23,7 @@ function requireAuth(req, res, next) {
   }
   try {
     const payload = verifyToken(token);
-    req.user = {id: payload.sub, phoneNumber: payload.phoneNumber};
+    req.user = {id: payload.sub, email: payload.email};
     next();
   } catch {
     res.status(401).json({error: 'Invalid or expired token.'});
