@@ -95,7 +95,7 @@ router.get('/streaks', async (req, res) => {
 
 router.get('/me', async (req, res) => {
   const userId = req.user.id;
-  const [user, totalPosts, activities] = await Promise.all([
+  const [user, totalPosts, activities, team] = await Promise.all([
     prisma.user.findUnique({
       where: {id: userId},
       select: {id: true, email: true, name: true, avatarUrl: true},
@@ -105,6 +105,15 @@ router.get('/me', async (req, res) => {
       where: {userId, actionCount: {gt: 0}},
       orderBy: {date: 'desc'},
       take: 366,
+    }),
+    prisma.thread.findFirst({
+      where: {
+        isGroup: true,
+        category: 'team',
+        members: {some: {userId}},
+      },
+      orderBy: {lastMessageAt: 'desc'},
+      select: {name: true},
     }),
   ]);
 
@@ -150,7 +159,14 @@ router.get('/me', async (req, res) => {
     badges.push({id: 'centurion', label: 'Centurion'});
   }
 
-  res.json({user, totalPosts, currentStreak, totalActions, badges});
+  res.json({
+    user,
+    totalPosts,
+    currentStreak,
+    totalActions,
+    badges,
+    team: team?.name?.trim() || null,
+  });
 });
 
 module.exports = router;
