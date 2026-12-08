@@ -64,9 +64,11 @@ it('marks a search hit as pending after sending a request', async () => {
 });
 
 it('accepts a request and refreshes the friend list', async () => {
-  jest.mocked(api.getFriendRequests).mockResolvedValue([
-    {id: 'friendship-1', createdAt: '2026-12-08T10:00:00.000Z', user: aarav},
-  ]);
+  jest
+    .mocked(api.getFriendRequests)
+    .mockResolvedValue([
+      {id: 'friendship-1', createdAt: '2026-12-08T10:00:00.000Z', user: aarav},
+    ]);
   jest
     .mocked(api.acceptFriendRequest)
     .mockResolvedValue({id: 'friendship-1', status: 'ACCEPTED'});
@@ -86,9 +88,11 @@ it('keeps the auth session in sync after a profile edit', async () => {
     .mocked(api.updateProfile)
     .mockResolvedValue({...me, name: 'Rohan K', bio: 'Shipping fast'});
 
-  const ok = await useSocialStore
-    .getState()
-    .updateProfile({name: 'Rohan K', username: 'rohan_k', bio: 'Shipping fast'});
+  const ok = await useSocialStore.getState().updateProfile({
+    name: 'Rohan K',
+    username: 'rohan_k',
+    bio: 'Shipping fast',
+  });
 
   expect(ok).toBe(true);
   expect(useAuthStore.getState().user).toMatchObject({
