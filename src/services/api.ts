@@ -71,16 +71,16 @@ async function request<T>(
   return data as T;
 }
 
-export const requestOtp = (phoneNumber: string) =>
-  request<{ok: true}>('/auth/request-otp', {
+export const requestOtp = (email: string) =>
+  request<{ok: true}>('/api/auth/request-otp', {
     method: 'POST',
-    body: {phoneNumber},
+    body: {email},
   });
 
-export const verifyOtp = (phoneNumber: string, otp: string) =>
-  request<{token: string; user: SessionUser}>('/auth/verify-otp', {
+export const verifyOtp = (email: string, otp: string) =>
+  request<{token: string; user: SessionUser}>('/api/auth/verify-otp', {
     method: 'POST',
-    body: {phoneNumber, otp},
+    body: {email, otp},
   });
 
 export const getThreads = () => request<ApiThread[]>('/threads');

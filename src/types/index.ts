@@ -37,7 +37,7 @@ export interface ChatThread {
 /** The signed-in user returned by the backend. */
 export interface SessionUser {
   id: string;
-  phoneNumber: string;
+  email: string;
   name: string | null;
   avatarUrl: string | null;
 }

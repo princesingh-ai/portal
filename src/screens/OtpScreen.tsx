@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,6 +11,12 @@ import {
 } from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {AuthStackParamList} from '../navigation/types';
@@ -24,30 +30,45 @@ import {
   type as fontSizes,
 } from '../theme';
 
-const formatPhone = (phone: string) => {
-  const digits = phone.replace(/^91/, '');
-  return digits.replace(/^(\d{5})(\d{5})$/, '$1 $2');
-};
+const OTP_LENGTH = 6;
+const BOXES = Array.from({length: OTP_LENGTH});
 
 export function OtpScreen({
   navigation,
 }: NativeStackScreenProps<AuthStackParamList, 'Otp'>) {
   const insets = useSafeAreaInsets();
   const [otp, setOtp] = useState('');
+  const [focused, setFocused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const inputRef = useRef<TextInput>(null);
+  const shakeX = useSharedValue(0);
 
-  const pendingPhone = useAuthStore(state => state.pendingPhone);
+  const pendingEmail = useAuthStore(state => state.pendingEmail);
   const busy = useAuthStore(state => state.busy);
   const error = useAuthStore(state => state.error);
   const verifyOtp = useAuthStore(state => state.verifyOtp);
   const requestOtp = useAuthStore(state => state.requestOtp);
-  const changePhone = useAuthStore(state => state.changePhone);
+  const changeEmail = useAuthStore(state => state.changeEmail);
   const clearError = useAuthStore(state => state.clearError);
 
-  const canVerify = otp.length === 6 && !busy;
+  const canVerify = otp.length === OTP_LENGTH && !busy;
+
+  const shakeStyle = useAnimatedStyle(() => ({
+    transform: [{translateX: shakeX.value}],
+  }));
+
+  const shake = () => {
+    shakeX.value = withSequence(
+      withTiming(-12, {duration: 55}),
+      withTiming(12, {duration: 55}),
+      withTiming(-9, {duration: 55}),
+      withTiming(9, {duration: 55}),
+      withTiming(0, {duration: 55}),
+    );
+  };
 
   const handleChange = (value: string) => {
-    setOtp(value.replace(/\D/g, '').slice(0, 6));
+    setOtp(value.replace(/\D/g, '').slice(0, OTP_LENGTH));
     setNotice(null);
     if (error) {
       clearError();
@@ -58,20 +79,25 @@ export function OtpScreen({
     if (!canVerify) {
       return;
     }
-    await verifyOtp(otp);
+    const ok = await verifyOtp(otp);
+    if (!ok) {
+      shake();
+      setOtp('');
+      inputRef.current?.focus();
+    }
   };
 
   const handleResend = async () => {
-    if (!pendingPhone || busy) {
+    if (!pendingEmail || busy) {
       return;
     }
-    if (await requestOtp(pendingPhone)) {
+    if (await requestOtp(pendingEmail)) {
       setNotice('A new code is on its way.');
     }
   };
 
-  const handleChangeNumber = () => {
-    changePhone();
+  const handleChangeEmail = () => {
+    changeEmail();
     navigation.goBack();
   };
 
@@ -90,9 +116,9 @@ export function OtpScreen({
           ]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change phone number"
+            accessibilityLabel="Change email address"
             hitSlop={spacing.md}
-            onPress={handleChangeNumber}
+            onPress={handleChangeEmail}
             style={({pressed}) => [styles.back, pressed && styles.pressed]}>
             <Ionicons
               name="chevron-back"
@@ -104,35 +130,56 @@ export function OtpScreen({
           <View style={styles.body}>
             <View style={styles.badge}>
               <Ionicons
-                name="chatbubble-ellipses-outline"
+                name="mail-unread-outline"
                 size={26}
                 color={colors.accentPrimary}
               />
             </View>
 
-            <Text style={styles.title}>Enter the code</Text>
+            <Text style={styles.title}>Check your inbox</Text>
             <Text style={styles.subtitle}>
               We sent a six-digit code to{' '}
-              <Text style={styles.phone}>
-                +91 {formatPhone(pendingPhone ?? '')}
-              </Text>
+              <Text style={styles.email}>{pendingEmail ?? 'your email'}</Text>
             </Text>
 
             <View style={styles.inputWrap}>
+              <Animated.View style={[styles.boxes, shakeStyle]}>
+                {BOXES.map((_, index) => {
+                  const digit = otp[index];
+                  const active =
+                    focused &&
+                    (index === otp.length ||
+                      (otp.length === OTP_LENGTH && index === OTP_LENGTH - 1));
+                  return (
+                    <View
+                      key={index}
+                      style={[
+                        styles.box,
+                        active && styles.boxActive,
+                        error ? styles.boxError : null,
+                      ]}>
+                      <Text style={styles.boxText}>{digit ?? ''}</Text>
+                    </View>
+                  );
+                })}
+              </Animated.View>
+
               <TextInput
+                ref={inputRef}
                 value={otp}
                 onChangeText={handleChange}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
                 onSubmitEditing={handleVerify}
-                placeholder="000000"
-                placeholderTextColor={colors.border}
                 keyboardType="number-pad"
-                maxLength={6}
+                maxLength={OTP_LENGTH}
                 autoFocus
+                caretHidden
                 textContentType="oneTimeCode"
-                autoComplete="sms-otp"
+                autoComplete="one-time-code"
                 returnKeyType="done"
-                style={styles.input}
-                accessibilityLabel="One-time code"
+                style={styles.hiddenInput}
+                accessibilityLabel="Six-digit code"
               />
             </View>
 
@@ -221,27 +268,44 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: colors.textSecondary,
   },
-  phone: {
+  email: {
     fontWeight: '700',
     color: colors.textPrimary,
   },
   inputWrap: {
     marginTop: spacing.xl,
+  },
+  boxes: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  box: {
+    flex: 1,
+    height: 64,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.surface,
     ...shadow.card,
   },
-  input: {
-    height: 68,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 0,
-    fontSize: 30,
-    fontWeight: '700',
-    letterSpacing: 10,
-    textAlign: 'center',
+  boxActive: {
+    borderColor: colors.accentPrimary,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  boxError: {
+    borderColor: colors.danger,
+  },
+  boxText: {
+    fontSize: 28,
+    fontWeight: '800',
     color: colors.textPrimary,
+  },
+  hiddenInput: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0,
   },
   error: {
     marginTop: spacing.sm,

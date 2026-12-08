@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import Animated, {FadeInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {AuthStackParamList} from '../navigation/types';
@@ -25,22 +26,24 @@ import {
   type as fontSizes,
 } from '../theme';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function LoginScreen({
   navigation,
 }: NativeStackScreenProps<AuthStackParamList, 'Login'>) {
   const insets = useSafeAreaInsets();
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
 
   const busy = useAuthStore(state => state.busy);
   const error = useAuthStore(state => state.error);
   const requestOtp = useAuthStore(state => state.requestOtp);
   const clearError = useAuthStore(state => state.clearError);
 
-  const digits = phone.replace(/\D/g, '');
-  const canSend = digits.length === 10 && !busy;
+  const trimmed = email.trim();
+  const canSend = EMAIL_RE.test(trimmed) && !busy;
 
   const handleChange = (value: string) => {
-    setPhone(value.replace(/\D/g, '').slice(0, 10));
+    setEmail(value);
     if (error) {
       clearError();
     }
@@ -50,14 +53,15 @@ export function LoginScreen({
     if (!canSend) {
       return;
     }
-    if (await requestOtp(`91${digits}`)) {
+    if (await requestOtp(trimmed.toLowerCase())) {
       navigation.navigate('Otp');
     }
   };
 
   return (
     <View style={styles.root}>
-      <View style={styles.glow} />
+      <View style={styles.glowTop} />
+      <View style={styles.glowBottom} />
 
       <KeyboardAvoidingView
         style={layout.fill}
@@ -72,65 +76,107 @@ export function LoginScreen({
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <View style={styles.brandMark}>
-            <Ionicons name="paper-plane" size={24} color={colors.onAccent} />
+          <View style={styles.brandRow}>
+            <View style={styles.brandMark}>
+              <Ionicons name="paper-plane" size={22} color={colors.onAccent} />
+            </View>
+            <Text style={styles.kicker}>PROJECTILE</Text>
           </View>
-          <Text style={styles.kicker}>PROJECTILE</Text>
 
-          <Text style={styles.title}>Hey, welcome{'\n'}back.</Text>
-          <Text style={styles.subtitle}>
-            Enter your mobile number and we'll text you a six-digit code.
-          </Text>
+          <Animated.View entering={FadeInDown.duration(420)}>
+            <Text style={styles.title}>Good to see{'\n'}you again.</Text>
+            <Text style={styles.subtitle}>
+              No passwords, no phone numbers. Drop your email and we'll send a
+              six-digit code.
+            </Text>
 
-          <View style={styles.card}>
-            <Text style={styles.label}>Mobile number</Text>
-            <View style={styles.inputRow}>
-              <Text style={styles.prefix}>+91</Text>
-              <View style={styles.divider} />
-              <TextInput
-                value={phone}
-                onChangeText={handleChange}
-                onSubmitEditing={handleSend}
-                placeholder="98765 43210"
-                placeholderTextColor={colors.textSecondary}
-                keyboardType="number-pad"
-                maxLength={10}
-                returnKeyType="done"
-                style={styles.input}
-                accessibilityLabel="Mobile number"
-              />
+            <View style={styles.card}>
+              <Text style={styles.label}>Email address</Text>
+              <View
+                style={[styles.inputRow, error ? styles.inputRowError : null]}>
+                <View style={styles.iconCircle}>
+                  <Ionicons
+                    name="mail-outline"
+                    size={19}
+                    color={colors.accentPrimary}
+                  />
+                </View>
+                <TextInput
+                  value={email}
+                  onChangeText={handleChange}
+                  onSubmitEditing={handleSend}
+                  placeholder="you@college.edu"
+                  placeholderTextColor={colors.textSecondary}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="emailAddress"
+                  returnKeyType="go"
+                  style={styles.input}
+                  accessibilityLabel="Email address"
+                />
+              </View>
+
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Send code"
+                accessibilityState={{disabled: !canSend}}
+                disabled={!canSend}
+                onPress={handleSend}
+                style={({pressed}) => [
+                  styles.button,
+                  !canSend && styles.buttonDisabled,
+                  pressed && canSend && styles.pressed,
+                ]}>
+                {busy ? (
+                  <ActivityIndicator color={colors.onAccent} />
+                ) : (
+                  <>
+                    <Text style={styles.buttonText}>Send my code</Text>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={18}
+                      color={colors.onAccent}
+                    />
+                  </>
+                )}
+              </Pressable>
             </View>
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Send OTP"
-              accessibilityState={{disabled: !canSend}}
-              disabled={!canSend}
-              onPress={handleSend}
-              style={({pressed}) => [
-                styles.button,
-                !canSend && styles.buttonDisabled,
-                pressed && canSend && styles.pressed,
-              ]}>
-              {busy ? (
-                <ActivityIndicator color={colors.onAccent} />
-              ) : (
-                <Text style={styles.buttonText}>Send OTP</Text>
-              )}
-            </Pressable>
-          </View>
-
-          <Text style={styles.footnote}>
-            We only use this number to verify your account.
-          </Text>
+            <View style={styles.perks}>
+              <View style={styles.perk}>
+                <Ionicons
+                  name="flash-outline"
+                  size={14}
+                  color={colors.accentPrimary}
+                />
+                <Text style={styles.perkText}>Takes 30 seconds</Text>
+              </View>
+              <View style={styles.perk}>
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={14}
+                  color={colors.accentPrimary}
+                />
+                <Text style={styles.perkText}>No password to forget</Text>
+              </View>
+            </View>
+          </Animated.View>
 
           {__DEV__ ? (
             <View style={styles.demo}>
+              <Ionicons
+                name="sparkles-outline"
+                size={15}
+                color={colors.accentPrimary}
+              />
               <Text style={styles.demoText}>
-                Demo login: 99999 99999 · the code prints in the backend
-                terminal.
+                Demo login:{' '}
+                <Text style={styles.demoStrong}>demo@prabodh.app</Text>
+                {'\n'}The code prints in the backend terminal.
               </Text>
             </View>
           ) : null}
@@ -145,23 +191,37 @@ const styles = StyleSheet.create({
     ...layout.fill,
     backgroundColor: colors.background,
   },
-  glow: {
+  glowTop: {
     position: 'absolute',
-    top: -90,
-    right: -70,
+    top: -110,
+    right: -80,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  glowBottom: {
+    position: 'absolute',
+    bottom: -140,
+    left: -90,
     width: 260,
     height: 260,
     borderRadius: 130,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.goldSoft,
   },
   content: {
     flexGrow: 1,
     paddingHorizontal: layout.screenPadding,
     justifyContent: 'center',
   },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
   brandMark: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -169,14 +229,13 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   kicker: {
-    marginTop: spacing.lg,
     fontSize: fontSizes.xs,
-    fontWeight: '700',
-    letterSpacing: 3,
+    fontWeight: '800',
+    letterSpacing: 3.2,
     color: colors.accentPrimary,
   },
   title: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xl,
     fontSize: fontSizes.xxl,
     lineHeight: 38,
     fontWeight: '800',
@@ -185,7 +244,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: spacing.md,
-    maxWidth: 300,
+    maxWidth: 320,
     fontSize: fontSizes.md,
     lineHeight: 22,
     color: colors.textSecondary,
@@ -208,28 +267,30 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 56,
-    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+    height: 60,
+    paddingHorizontal: spacing.md,
     borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.surfaceHighlight,
   },
-  prefix: {
-    fontSize: fontSizes.md,
-    fontWeight: '700',
-    color: colors.textPrimary,
+  inputRowError: {
+    borderColor: colors.danger,
   },
-  divider: {
-    width: 1,
-    height: 22,
-    marginHorizontal: spacing.md,
-    backgroundColor: colors.border,
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
   input: {
     flex: 1,
     paddingVertical: 0,
-    fontSize: fontSizes.lg,
+    fontSize: fontSizes.md,
     fontWeight: '600',
-    letterSpacing: 0.5,
     color: colors.textPrimary,
   },
   error: {
@@ -238,11 +299,13 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
     height: 54,
     marginTop: spacing.lg,
     borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: colors.accentPrimary,
   },
   buttonDisabled: {
@@ -255,25 +318,43 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.82,
   },
-  footnote: {
-    marginTop: spacing.xl,
+  perks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.xs,
+  },
+  perk: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  perkText: {
     fontSize: fontSizes.xs,
-    textAlign: 'center',
+    fontWeight: '600',
     color: colors.textSecondary,
   },
   demo: {
-    marginTop: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderRadius: radii.md,
     backgroundColor: colors.surfaceHighlight,
   },
   demoText: {
+    flex: 1,
     fontSize: fontSizes.xs,
     lineHeight: 17,
-    textAlign: 'center',
     color: colors.textPrimary,
+  },
+  demoStrong: {
+    fontWeight: '800',
+    color: colors.accentPrimary,
   },
 });

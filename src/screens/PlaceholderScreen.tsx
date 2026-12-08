@@ -21,7 +21,7 @@ export function PlaceholderScreen() {
 
       {route.name === 'Profile' && user ? (
         <View style={styles.account}>
-          <Text style={styles.phone}>+{user.phoneNumber}</Text>
+          <Text style={styles.phone}>{user.email}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Sign out"
