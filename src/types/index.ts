@@ -1,15 +1,20 @@
 export type MessageStatus = 'sent' | 'delivered' | 'read';
 
+export type MessageType = 'text' | 'audio' | 'gif';
+
 export interface Message {
   id: string;
   threadId: string;
   senderId: string;
   text: string;
+  type: MessageType;
   /** Epoch millis. */
   timestamp: number;
   status: MessageStatus;
-  /** Optional image attachment. */
+  /** Image, GIF or voice-note URL. */
   mediaUrl?: string;
+  /** Voice-note length in milliseconds. */
+  durationMs?: number;
   /** Message this one quotes, set by swipe-to-reply. */
   replyToId?: string;
   /** Emoji reaction picked by the reader. Local-only for now. */
@@ -99,6 +104,17 @@ export interface Post {
   createdAt: string;
   author: PostAuthor;
   /** Author name (or a safe fallback) ready to render. */
+  authorName: string;
+  commentCount: number;
+  repostCount: number;
+}
+
+export interface PostComment {
+  id: string;
+  postId: string;
+  content: string;
+  createdAt: string;
+  author: PostAuthor;
   authorName: string;
 }
 

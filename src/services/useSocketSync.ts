@@ -1,5 +1,7 @@
 import {useEffect} from 'react';
+import {AppState} from 'react-native';
 
+import {displayMessageNotification} from './notifications';
 import {
   mapMessage,
   mapThread,
@@ -35,8 +37,22 @@ export function useSocketSync() {
 
     const onConnect = () => setConnectionStatus('connected');
     const onDisconnect = () => setConnectionStatus('disconnected');
-    const onNewMessage = (message: ApiMessage) =>
-      receiveMessage(mapMessage(message), userId);
+    const onNewMessage = (message: ApiMessage) => {
+      const mapped = mapMessage(message);
+      receiveMessage(mapped, userId);
+
+      if (message.senderId === userId || AppState.currentState === 'active') {
+        return;
+      }
+      const thread = useChatStore
+        .getState()
+        .threads.find(item => item.id === message.threadId);
+      displayMessageNotification({
+        threadId: message.threadId,
+        title: thread?.name ?? 'New message',
+        body: message.text || 'Sent an attachment',
+      });
+    };
     const onMessageStatus = (payload: {
       messageId: string;
       status: ApiMessageStatus;

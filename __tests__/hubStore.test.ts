@@ -1,6 +1,6 @@
 import {beforeEach, expect, it, jest} from '@jest/globals';
 
-import {createPost as apiCreatePost} from '../src/services/api';
+import {createPost as apiCreatePost, repostPost} from '../src/services/api';
 import {useAuthStore} from '../src/store/useAuthStore';
 import {useHubStore} from '../src/store/useHubStore';
 import type {Post} from '../src/types';
@@ -8,9 +8,11 @@ import type {Post} from '../src/types';
 jest.mock('../src/services/api', () => ({
   API_URL: 'http://test.local',
   createPost: jest.fn(),
+  repostPost: jest.fn(),
 }));
 
 const mockedCreatePost = jest.mocked(apiCreatePost);
+const mockedRepostPost = jest.mocked(repostPost);
 
 const serverPost: Post = {
   id: 'server-post',
@@ -20,6 +22,8 @@ const serverPost: Post = {
   createdAt: '2026-12-08T10:00:00.000Z',
   author: {id: 'user-1', name: 'Rohan', avatarUrl: null},
   authorName: 'Rohan',
+  commentCount: 0,
+  repostCount: 0,
 };
 
 beforeEach(() => {
@@ -33,6 +37,7 @@ beforeEach(() => {
   });
   useHubStore.getState().reset();
   mockedCreatePost.mockReset();
+  mockedRepostPost.mockReset();
 });
 
 it('adds an optimistic post before the request resolves', async () => {
@@ -62,4 +67,23 @@ it('removes the optimistic post when the request fails', async () => {
 
   expect(useHubStore.getState().posts).toEqual([]);
   expect(useHubStore.getState().error).toBe('offline');
+});
+
+it('counts a repost once and rolls back when the request fails', async () => {
+  mockedRepostPost.mockResolvedValue({repostCount: 1});
+
+  await expect(useHubStore.getState().repost('server-post')).resolves.toBe(
+    true,
+  );
+  await useHubStore.getState().repost('server-post');
+
+  expect(useHubStore.getState().repostedPostIds).toEqual(['server-post']);
+  expect(mockedRepostPost).toHaveBeenCalledTimes(1);
+
+  mockedRepostPost.mockRejectedValue(new Error('offline'));
+  await expect(useHubStore.getState().repost('another-post')).resolves.toBe(
+    false,
+  );
+
+  expect(useHubStore.getState().repostedPostIds).toEqual(['server-post']);
 });

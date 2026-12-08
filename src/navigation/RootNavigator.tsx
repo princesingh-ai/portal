@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {getFocusedRouteNameFromRoute} from '@react-navigation/native';
@@ -9,10 +9,12 @@ import {ChatStackNavigator} from './ChatStackNavigator';
 import {EditProfileScreen} from '../screens/EditProfileScreen';
 import {HubScreen} from '../screens/HubScreen';
 import {ProfileScreen} from '../screens/ProfileScreen';
+import {ProfileSetupScreen} from '../screens/ProfileSetupScreen';
 import {RequestsScreen} from '../screens/RequestsScreen';
 import {RoomsStackNavigator} from './RoomsStackNavigator';
 import {SearchScreen} from '../screens/SearchScreen';
 import {UserProfileScreen} from '../screens/UserProfileScreen';
+import {useAuthStore} from '../store/useAuthStore';
 import {colors} from '../theme';
 import type {RootStackParamList, RootTabParamList} from './types';
 
@@ -47,6 +49,14 @@ function TabsNavigator() {
 }
 
 export function RootNavigator() {
+  const username = useAuthStore(state => state.user?.username);
+  const [setupDismissed, setSetupDismissed] = useState(false);
+
+  // A fresh OTP signup has no handle yet; keep them here until they set one.
+  if (!username && !setupDismissed) {
+    return <ProfileSetupScreen onDone={() => setSetupDismissed(true)} />;
+  }
+
   return (
     <Stack.Navigator
       screenOptions={{

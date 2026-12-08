@@ -18,6 +18,7 @@ const authorInclude = {
   author: {
     select: {id: true, name: true, avatarUrl: true},
   },
+  _count: {select: {comments: true}},
 };
 
 /** Keep the API shape flat enough for the cards, without leaking private fields. */
@@ -33,6 +34,21 @@ const serializePost = post => ({
     avatarUrl: post.author.avatarUrl,
   },
   authorName: post.author.name ?? 'Projectile member',
+  commentCount: post._count?.comments ?? 0,
+  repostCount: post.repostCount ?? 0,
+});
+
+const serializeComment = comment => ({
+  id: comment.id,
+  postId: comment.postId,
+  content: comment.content,
+  createdAt: comment.createdAt,
+  author: {
+    id: comment.author.id,
+    name: comment.author.name,
+    avatarUrl: comment.author.avatarUrl,
+  },
+  authorName: comment.author.name ?? 'Projectile member',
 });
 
 router.get('/posts', async (_req, res) => {
@@ -63,6 +79,66 @@ router.post('/posts', async (req, res) => {
     include: authorInclude,
   });
   res.status(201).json(serializePost(post));
+});
+
+router.get('/posts/:id/comments', async (req, res) => {
+  const post = await prisma.post.findUnique({
+    where: {id: req.params.id},
+    select: {id: true},
+  });
+  if (!post) {
+    return res.status(404).json({error: 'Post not found.'});
+  }
+
+  const comments = await prisma.comment.findMany({
+    where: {postId: post.id},
+    orderBy: {createdAt: 'asc'},
+    take: 100,
+    include: {author: {select: {id: true, name: true, avatarUrl: true}}},
+  });
+  res.json(comments.map(serializeComment));
+});
+
+router.post('/posts/:id/comments', async (req, res) => {
+  const content = String(req.body?.content ?? '').trim();
+  if (!content) {
+    return res.status(400).json({error: 'Comment cannot be empty.'});
+  }
+  if (content.length > 500) {
+    return res.status(400).json({error: 'Comment is too long.'});
+  }
+
+  const post = await prisma.post.findUnique({
+    where: {id: req.params.id},
+    select: {id: true},
+  });
+  if (!post) {
+    return res.status(404).json({error: 'Post not found.'});
+  }
+
+  const comment = await prisma.comment.create({
+    data: {postId: post.id, authorId: req.user.id, content},
+    include: {author: {select: {id: true, name: true, avatarUrl: true}}},
+  });
+  res.status(201).json(serializeComment(comment));
+});
+
+router.post('/posts/:id/repost', async (req, res) => {
+  const post = await prisma.post.findUnique({
+    where: {id: req.params.id},
+    select: {id: true},
+  });
+  if (!post) {
+    return res.status(404).json({error: 'Post not found.'});
+  }
+
+  // shortcut: counts a repost but does not copy it into the user's own feed.
+  const updated = await prisma.post.update({
+    where: {id: post.id},
+    data: {repostCount: {increment: 1}},
+    select: {repostCount: true},
+  });
+  res.json(updated);
 });
 
 router.get('/streaks', async (req, res) => {

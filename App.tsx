@@ -5,8 +5,17 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 
 import {AuthStackNavigator} from './src/navigation/AuthStackNavigator';
+import {
+  flushPendingNavigation,
+  navigationRef,
+} from './src/navigation/navigationRef';
 import {RootNavigator} from './src/navigation/RootNavigator';
+import {
+  registerForegroundNotifications,
+  setupNotifications,
+} from './src/services/notifications';
 import {useSocketSync} from './src/services/useSocketSync';
+import {ToastHost} from './src/components/ToastHost';
 import {useAuthStore} from './src/store/useAuthStore';
 import {useChatStore} from './src/store/useChatStore';
 import {useHubStore} from './src/store/useHubStore';
@@ -29,6 +38,11 @@ export default function App() {
     hydrate();
   }, [hydrate]);
 
+  useEffect(() => {
+    setupNotifications();
+    return registerForegroundNotifications();
+  }, []);
+
   // Signing out must not leave the previous account's data on screen.
   useEffect(() => {
     if (!token) {
@@ -48,7 +62,10 @@ export default function App() {
           translucent
         />
         {hydrated ? (
-          <NavigationContainer theme={navigationTheme}>
+          <NavigationContainer
+            ref={navigationRef}
+            theme={navigationTheme}
+            onReady={flushPendingNavigation}>
             {token ? <RootNavigator /> : <AuthStackNavigator />}
           </NavigationContainer>
         ) : (
@@ -56,6 +73,7 @@ export default function App() {
             <ActivityIndicator color={colors.accentPrimary} />
           </View>
         )}
+        <ToastHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

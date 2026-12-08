@@ -6,6 +6,12 @@ import type {ChatThread, Message, MessageStatus} from '../types';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 
+export type MessageAttachment = {
+  type: 'audio' | 'gif';
+  mediaUrl: string;
+  durationMs?: number;
+};
+
 type ChatState = {
   threads: ChatThread[];
   activeThreadId: string | null;
@@ -23,6 +29,7 @@ type ChatState = {
     threadId: string,
     text: string,
     replyToId?: string,
+    attachment?: MessageAttachment,
   ) => Promise<boolean>;
   receiveMessage: (message: Message, myUserId: string) => void;
   /** Inserts a thread created on another device / by the other person. */
@@ -120,10 +127,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  sendMessage: async (threadId, text, replyToId) => {
+  sendMessage: async (threadId, text, replyToId, attachment) => {
     const body = text.trim();
     const socket = getSocket();
-    if (!body) {
+    if (!body && !attachment) {
       return false;
     }
     if (!socket?.connected) {
@@ -132,9 +139,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
 
     try {
-      const ack = await socket
-        .timeout(10_000)
-        .emitWithAck('send_message', {threadId, text: body, replyToId});
+      const ack = await socket.timeout(10_000).emitWithAck('send_message', {
+        threadId,
+        text: body,
+        replyToId,
+        ...(attachment ?? {}),
+      });
       if (ack?.error) {
         throw new Error(ack.error);
       }

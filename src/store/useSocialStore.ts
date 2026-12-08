@@ -28,7 +28,7 @@ type SocialState = {
   loadingFriends: boolean;
   error: string | null;
   searchUsers: (query: string) => Promise<void>;
-  sendRequest: (userId: string) => Promise<void>;
+  sendRequest: (userId: string) => Promise<boolean>;
   acceptRequest: (requestId: string) => Promise<void>;
   declineRequest: (requestId: string) => Promise<void>;
   updateProfile: (data: {
@@ -74,16 +74,21 @@ export const useSocialStore = create<SocialState>((set, get) => ({
   },
 
   sendRequest: async userId => {
+    // Flip the button instantly; roll back if the server refuses the request.
+    const previous = get().searchResults;
+    set(state => ({
+      error: null,
+      searchResults: state.searchResults.map(user =>
+        user.id === userId ? {...user, friendshipStatus: 'pending'} : user,
+      ),
+    }));
+
     try {
       await sendFriendRequest(userId);
-      set(state => ({
-        error: null,
-        searchResults: state.searchResults.map(user =>
-          user.id === userId ? {...user, friendshipStatus: 'pending'} : user,
-        ),
-      }));
+      return true;
     } catch (error) {
-      set({error: messageOf(error)});
+      set({searchResults: previous, error: messageOf(error)});
+      return false;
     }
   },
 

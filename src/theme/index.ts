@@ -14,6 +14,7 @@ export const colors = {
 
   accentPrimary: '#D65A2A',
   accentLight: '#E8BBA1',
+  terracottaDeep: '#7A3018',
   danger: '#E5484D',
 
   // Sender bubbles are deep brown so white body text stays crisp.

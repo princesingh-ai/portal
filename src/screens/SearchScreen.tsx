@@ -17,6 +17,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Avatar} from '../components/Avatar';
 import type {RootStackParamList} from '../navigation/types';
 import {useSocialStore} from '../store/useSocialStore';
+import {toast} from '../store/useToastStore';
 import {colors, layout, radii, spacing, type as fontSizes} from '../theme';
 import type {SocialUser} from '../types';
 
@@ -139,9 +140,11 @@ export function SearchScreen() {
 
   const handleAdd = useCallback(
     async (userId: string) => {
-      setBusyId(userId);
-      await sendRequest(userId);
-      setBusyId(null);
+      // The store flips the row to "Request Sent" before the request lands.
+      const ok = await sendRequest(userId);
+      if (!ok) {
+        toast(useSocialStore.getState().error ?? 'Could not send request.');
+      }
     },
     [sendRequest],
   );

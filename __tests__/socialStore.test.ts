@@ -63,6 +63,21 @@ it('marks a search hit as pending after sending a request', async () => {
   );
 });
 
+it('rolls back the optimistic request when the server rejects it', async () => {
+  jest.mocked(api.searchUsers).mockResolvedValue([aarav]);
+  jest.mocked(api.sendFriendRequest).mockRejectedValue(new Error('offline'));
+
+  await useSocialStore.getState().searchUsers('aarav');
+  await expect(useSocialStore.getState().sendRequest('user-2')).resolves.toBe(
+    false,
+  );
+
+  expect(useSocialStore.getState().searchResults[0].friendshipStatus).toBe(
+    'none',
+  );
+  expect(useSocialStore.getState().error).toBe('offline');
+});
+
 it('accepts a request and refreshes the friend list', async () => {
   jest
     .mocked(api.getFriendRequests)

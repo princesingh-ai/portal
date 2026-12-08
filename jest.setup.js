@@ -18,6 +18,38 @@ jest.mock('react-native-reanimated', () =>
   require('react-native-reanimated/mock'),
 );
 
+jest.mock('@notifee/react-native', () => ({
+  __esModule: true,
+  default: {
+    requestPermission: jest.fn(),
+    createChannel: jest.fn(),
+    displayNotification: jest.fn(),
+    onBackgroundEvent: jest.fn(),
+    onForegroundEvent: jest.fn(() => () => {}),
+  },
+  AndroidImportance: {HIGH: 4},
+  EventType: {PRESS: 1, ACTION_PRESS: 2},
+}));
+
+jest.mock('react-native-fast-image', () => {
+  const {Image} = require('react-native');
+  return {__esModule: true, default: Image};
+});
+
+jest.mock('react-native-audio-recorder-player', () => ({
+  __esModule: true,
+  default: jest.fn().mockImplementation(() => ({
+    startRecorder: jest.fn().mockResolvedValue('file:///tmp/voice.m4a'),
+    stopRecorder: jest.fn().mockResolvedValue('file:///tmp/voice.m4a'),
+    startPlayer: jest.fn(),
+    stopPlayer: jest.fn(),
+    addRecordBackListener: jest.fn(),
+    removeRecordBackListener: jest.fn(),
+    addPlayBackListener: jest.fn(),
+    removePlayBackListener: jest.fn(),
+  })),
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

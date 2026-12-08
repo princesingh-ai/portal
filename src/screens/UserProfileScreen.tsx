@@ -22,6 +22,7 @@ import type {RootStackParamList} from '../navigation/types';
 import {getUserProfile} from '../services/api';
 import {useHubStore} from '../store/useHubStore';
 import {useSocialStore} from '../store/useSocialStore';
+import {toast} from '../store/useToastStore';
 import {
   colors,
   layout,
@@ -45,7 +46,9 @@ export function UserProfileScreen({
   const {userId} = route.params;
   const insets = useSafeAreaInsets();
   const likedPostIds = useHubStore(state => state.likedPostIds);
+  const repostedPostIds = useHubStore(state => state.repostedPostIds);
   const toggleLike = useHubStore(state => state.toggleLike);
+  const repost = useHubStore(state => state.repost);
   const startDM = useSocialStore(state => state.startDM);
   const sendRequest = useSocialStore(state => state.sendRequest);
 
@@ -88,12 +91,16 @@ export function UserProfileScreen({
   }, [navigation, startDM, userId]);
 
   const addFriend = useCallback(async () => {
-    setBusy(true);
-    await sendRequest(userId);
-    setBusy(false);
     setProfile(current =>
       current ? {...current, friendshipStatus: 'pending'} : current,
     );
+    const ok = await sendRequest(userId);
+    if (!ok) {
+      setProfile(current =>
+        current ? {...current, friendshipStatus: 'none'} : current,
+      );
+      toast(useSocialStore.getState().error ?? 'Could not send request.');
+    }
   }, [sendRequest, userId]);
 
   const name = profile?.name?.trim() || 'Projectile member';
@@ -249,7 +256,9 @@ export function UserProfileScreen({
                   key={post.id}
                   post={post}
                   liked={likedPostIds.includes(post.id)}
+                  reposted={repostedPostIds.includes(post.id)}
                   onToggleLike={toggleLike}
+                  onRepost={repost}
                 />
               ))
             )}
