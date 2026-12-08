@@ -7,6 +7,8 @@ import {
   View,
 } from 'react-native';
 import {FlashList} from '@shopify/flash-list';
+import {useNavigation} from '@react-navigation/native';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {SlideInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -20,11 +22,14 @@ import {useAuthStore} from '../store/useAuthStore';
 import {useHubStore} from '../store/useHubStore';
 import {colors, layout, radii, shadow, spacing, type} from '../theme';
 import type {Post} from '../types';
+import type {RootStackParamList} from '../navigation/types';
 
 const keyExtractor = (post: Post) => post.id;
 
 export function HubScreen() {
   const insets = useSafeAreaInsets();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const user = useAuthStore(state => state.user);
   const posts = useHubStore(state => state.posts);
   const streakData = useHubStore(state => state.streakData);
@@ -66,6 +71,12 @@ export function HubScreen() {
     [createPost],
   );
 
+  const openProfile = useCallback(
+    (authorId: string) =>
+      navigation.navigate('UserProfile', {userId: authorId}),
+    [navigation],
+  );
+
   const renderItem = useCallback(
     ({item}: {item: Post}) => (
       <Animated.View
@@ -78,10 +89,11 @@ export function HubScreen() {
           post={item}
           liked={likedPostIds.includes(item.id)}
           onToggleLike={toggleLike}
+          onPressAuthor={openProfile}
         />
       </Animated.View>
     ),
-    [justCreatedId, likedPostIds, toggleLike],
+    [justCreatedId, likedPostIds, openProfile, toggleLike],
   );
 
   const displayName = user?.name?.trim() || 'Projectile member';

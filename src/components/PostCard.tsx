@@ -17,12 +17,15 @@ type PostCardProps = {
   post: Post;
   liked: boolean;
   onToggleLike: (postId: string) => void;
+  /** When set, the avatar and name open the author's profile. */
+  onPressAuthor?: (authorId: string) => void;
 };
 
 export const PostCard = memo(function PostCard({
   post,
   liked,
   onToggleLike,
+  onPressAuthor,
 }: PostCardProps) {
   const heartScale = useSharedValue(1);
 
@@ -47,21 +50,34 @@ export const PostCard = memo(function PostCard({
   return (
     <View style={[styles.card, milestone && styles.milestoneCard]}>
       <View style={styles.header}>
-        <Avatar name={post.authorName} url={post.author.avatarUrl} size={42} />
+        <Pressable
+          accessibilityRole={onPressAuthor ? 'button' : undefined}
+          accessibilityLabel={
+            onPressAuthor ? `View ${post.authorName}'s profile` : undefined
+          }
+          disabled={!onPressAuthor}
+          onPress={() => onPressAuthor?.(post.authorId)}
+          style={styles.headerIdentity}>
+          <Avatar
+            name={post.authorName}
+            url={post.author.avatarUrl}
+            size={42}
+          />
 
-        <View style={styles.identity}>
-          <View style={styles.nameRow}>
-            <Text numberOfLines={1} style={styles.name}>
-              {post.authorName}
-            </Text>
-            <View style={styles.teamBadge}>
-              <Text style={styles.teamText}>TEAM</Text>
+          <View style={styles.identity}>
+            <View style={styles.nameRow}>
+              <Text numberOfLines={1} style={styles.name}>
+                {post.authorName}
+              </Text>
+              <View style={styles.teamBadge}>
+                <Text style={styles.teamText}>TEAM</Text>
+              </View>
             </View>
+            <Text style={styles.meta}>
+              {formatChatTime(timestamp)} · Projectile
+            </Text>
           </View>
-          <Text style={styles.meta}>
-            {formatChatTime(timestamp)} · Projectile
-          </Text>
-        </View>
+        </Pressable>
 
         <Pressable
           accessibilityRole="button"
@@ -156,6 +172,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  headerIdentity: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,

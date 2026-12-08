@@ -8,7 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {
   useAnimatedStyle,
@@ -18,8 +19,10 @@ import Animated, {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {Avatar} from '../components/Avatar';
+import type {RootStackParamList} from '../navigation/types';
 import {getMe} from '../services/api';
 import {useAuthStore} from '../store/useAuthStore';
+import {useSocialStore} from '../store/useSocialStore';
 import {
   colors,
   layout,
@@ -38,8 +41,12 @@ const messageOf = (error: unknown) =>
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const cachedUser = useAuthStore(state => state.user);
   const signOut = useAuthStore(state => state.signOut);
+  const pendingRequests = useSocialStore(state => state.pendingRequests);
+  const fetchRequests = useSocialStore(state => state.fetchRequests);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,7 +73,8 @@ export function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+      fetchRequests();
+    }, [fetchRequests, load]),
   );
 
   const scale = useSharedValue(1);
@@ -79,6 +87,8 @@ export function ProfileScreen() {
     cachedUser?.name?.trim() ||
     'Projectile member';
   const email = profile?.user.email ?? cachedUser?.email ?? '';
+  const username = profile?.user.username ?? cachedUser?.username ?? null;
+  const bio = profile?.user.bio ?? cachedUser?.bio ?? null;
   const avatarUrl = profile?.user.avatarUrl ?? cachedUser?.avatarUrl;
 
   const stats = [
@@ -123,8 +133,46 @@ export function ProfileScreen() {
           tintColor={colors.accentPrimary}
         />
       }>
-      <Text style={styles.kicker}>YOUR SPACE</Text>
-      <Text style={styles.title}>Profile</Text>
+      <View style={styles.headerRow}>
+        <View>
+          <Text style={styles.kicker}>YOUR SPACE</Text>
+          <Text style={styles.title}>Profile</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Friend requests"
+            onPress={() => navigation.navigate('Requests')}
+            style={({pressed}) => [
+              styles.iconButton,
+              pressed && styles.pressed,
+            ]}>
+            <Ionicons
+              name="notifications-outline"
+              size={21}
+              color={colors.textPrimary}
+            />
+            {pendingRequests.length > 0 ? (
+              <View style={styles.iconDot} />
+            ) : null}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+            onPress={() => navigation.navigate('EditProfile')}
+            style={({pressed}) => [
+              styles.editButton,
+              pressed && styles.pressed,
+            ]}>
+            <Ionicons
+              name="create-outline"
+              size={17}
+              color={colors.accentPrimary}
+            />
+            <Text style={styles.editText}>Edit</Text>
+          </Pressable>
+        </View>
+      </View>
 
       <View style={styles.identityCard}>
         <View style={styles.avatarRing}>
@@ -133,6 +181,11 @@ export function ProfileScreen() {
         <Text numberOfLines={1} style={styles.name}>
           {displayName}
         </Text>
+        {username ? (
+          <Text numberOfLines={1} style={styles.username}>
+            @{username}
+          </Text>
+        ) : null}
         <View style={styles.emailRow}>
           <Ionicons
             name="mail-outline"
@@ -143,6 +196,8 @@ export function ProfileScreen() {
             {email}
           </Text>
         </View>
+
+        {bio ? <Text style={styles.bio}>{bio}</Text> : null}
 
         {profile ? (
           <View style={styles.memberBadge}>
@@ -242,6 +297,50 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: layout.screenPadding,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  iconDot: {
+    position: 'absolute',
+    top: 9,
+    right: 10,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.accentPrimary,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  editText: {
+    fontSize: fontSizes.xs,
+    fontWeight: '800',
+    color: colors.accentPrimary,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
   kicker: {
     fontSize: 10,
     fontWeight: '800',
@@ -284,6 +383,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     marginTop: spacing.xs,
+  },
+  username: {
+    marginTop: 2,
+    fontSize: fontSizes.sm,
+    fontWeight: '700',
+    color: colors.accentPrimary,
+  },
+  bio: {
+    marginTop: spacing.md,
+    fontSize: fontSizes.sm,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: colors.textSecondary,
   },
   email: {
     maxWidth: 240,

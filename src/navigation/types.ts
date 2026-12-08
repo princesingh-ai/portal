@@ -1,7 +1,18 @@
+import type {NavigatorScreenParams} from '@react-navigation/native';
+
+/** Screens pushed above the tabs: profile view, edit form, requests. */
+export type RootStackParamList = {
+  Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
+  UserProfile: {userId: string};
+  EditProfile: undefined;
+  Requests: undefined;
+};
+
 /** Route params for the floating-dock tabs. */
 export type RootTabParamList = {
   Home: undefined;
-  Chats: undefined;
+  Discover: undefined;
+  Chats: NavigatorScreenParams<ChatStackParamList> | undefined;
   Rooms: undefined;
   Profile: undefined;
 };
