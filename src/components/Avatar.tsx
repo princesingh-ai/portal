@@ -61,20 +61,18 @@ export function AvatarStack({names, size = 40}: AvatarStackProps) {
 
   return (
     <View style={styles.stack}>
-      {shown.map((name, index) => (
-        <View
-          key={name}
-          style={[
-            styles.stackItem,
-            {
-              marginLeft: index === 0 ? 0 : -size * 0.3,
-              zIndex: shown.length - index,
-              borderRadius: size / 2,
-            },
-          ]}>
-          <Avatar name={name} size={size} />
-        </View>
-      ))}
+      {shown.map((name, index) => {
+        const offset = {
+          marginLeft: index === 0 ? 0 : -size * 0.3,
+          zIndex: shown.length - index,
+          borderRadius: size / 2,
+        };
+        return (
+          <View key={name} style={[styles.stackItem, offset]}>
+            <Avatar name={name} size={size} />
+          </View>
+        );
+      })}
     </View>
   );
 }

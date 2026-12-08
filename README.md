@@ -48,6 +48,21 @@ other email creates a new account with empty data.
 To get back to the login screen later, open the **Profile** tab and tap
 **Sign out**.
 
+## 4. Build a shareable Android APK
+
+```bash
+cd android
+./gradlew assembleRelease
+```
+
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+The release build currently uses the debug keystore so it can be sideloaded for
+demos; generate a private keystore before publishing to the Play Store.
+
+The app talks to the backend through `src/services/api.ts`. `10.0.2.2` only
+works from the Android emulator. To use a physical phone, point `API_URL` at a
+LAN address or deployed HTTPS backend that the phone can reach, then rebuild.
+
 ## Checks
 
 ```bash
