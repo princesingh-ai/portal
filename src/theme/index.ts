@@ -39,6 +39,18 @@ export const colors = {
   roomDark: '#241C19',
   roomDarkSurface: '#332824',
 
+  // Live audio rooms: darker canvas for contrast, with a gold host ring and a
+  // green speaking glow.
+  liveBackground: '#1A1A1A',
+  liveSurface: '#262321',
+  liveSurfaceRaised: '#322D2A',
+  liveBorder: 'rgba(255, 255, 255, 0.12)',
+  liveText: '#F9F7F3',
+  liveMuted: '#A69B95',
+  liveGreen: '#3DDC84',
+  liveRed: '#E5484D',
+  gold: '#D9A441',
+
   glass: 'rgba(249, 247, 243, 0.65)',
   glassBorder: 'rgba(255, 255, 255, 0.7)',
 } as const;

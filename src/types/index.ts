@@ -71,3 +71,26 @@ export interface UserActivity {
   date: string;
   actionCount: number;
 }
+
+export type RoomCategory = 'campus' | 'startups' | 'tech';
+
+/** Person inside a live audio room. */
+export interface User {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  isSpeaking: boolean;
+  isMuted: boolean;
+}
+
+/** Clubhouse-style audio room. Audio is simulated for the demo. */
+export interface Room {
+  id: string;
+  title: string;
+  topic: string;
+  host: User;
+  speakers: User[];
+  listeners: User[];
+  isLive: boolean;
+  category: RoomCategory;
+}

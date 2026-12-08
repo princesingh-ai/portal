@@ -12,6 +12,12 @@ export type ChatStackParamList = {
   ChatDetail: {threadId: string};
 };
 
+/** Stack nested inside the Rooms tab. */
+export type RoomsStackParamList = {
+  RoomsLobby: undefined;
+  LiveRoom: {roomId: string};
+};
+
 /** Signed-out stack: phone number, then the OTP code. */
 export type AuthStackParamList = {
   Login: undefined;

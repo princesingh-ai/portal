@@ -121,66 +121,64 @@ export function GlassDock({
   const pillWidth = trayWidth / (state.routes.length || 1) - DOCK_PAD * 2;
 
   return (
-    <Animated.View
+    <View
       pointerEvents={visible ? 'box-none' : 'none'}
-      style={[
-        styles.wrap,
-        {paddingBottom: insets.bottom + spacing.md},
-        dockStyle,
-      ]}>
-      <View style={styles.dock}>
-        <BlurView
-          style={StyleSheet.absoluteFill}
-          blurType="light"
-          blurAmount={30}
-          reducedTransparencyFallbackColor={colors.surface}
-        />
-        <View style={[StyleSheet.absoluteFill, styles.tint]} />
+      style={[styles.wrap, {paddingBottom: insets.bottom + spacing.md}]}>
+      <Animated.View pointerEvents="box-none" style={dockStyle}>
+        <View style={styles.dock}>
+          <BlurView
+            style={StyleSheet.absoluteFill}
+            blurType="light"
+            blurAmount={30}
+            reducedTransparencyFallbackColor={colors.surface}
+          />
+          <View style={[StyleSheet.absoluteFill, styles.tint]} />
 
-        <View style={styles.tray} onLayout={handleTrayLayout}>
-          {pillWidth > 0 ? (
-            <Animated.View
-              style={[styles.pill, {width: pillWidth}, pillStyle]}
-            />
-          ) : null}
-
-          {state.routes.map((route, index) => {
-            const {options} = descriptors[route.key];
-            const label =
-              options.tabBarLabel !== undefined
-                ? String(options.tabBarLabel)
-                : options.title !== undefined
-                ? options.title
-                : route.name;
-            const focused = state.index === index;
-
-            const onPress = () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!focused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
-              }
-            };
-
-            return (
-              <DockItem
-                key={route.key}
-                name={route.name}
-                label={label}
-                focused={focused}
-                onPress={onPress}
-                onLongPress={() =>
-                  navigation.emit({type: 'tabLongPress', target: route.key})
-                }
+          <View style={styles.tray} onLayout={handleTrayLayout}>
+            {pillWidth > 0 ? (
+              <Animated.View
+                style={[styles.pill, {width: pillWidth}, pillStyle]}
               />
-            );
-          })}
+            ) : null}
+
+            {state.routes.map((route, index) => {
+              const {options} = descriptors[route.key];
+              const label =
+                options.tabBarLabel !== undefined
+                  ? String(options.tabBarLabel)
+                  : options.title !== undefined
+                  ? options.title
+                  : route.name;
+              const focused = state.index === index;
+
+              const onPress = () => {
+                const event = navigation.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!focused && !event.defaultPrevented) {
+                  navigation.navigate(route.name);
+                }
+              };
+
+              return (
+                <DockItem
+                  key={route.key}
+                  name={route.name}
+                  label={label}
+                  focused={focused}
+                  onPress={onPress}
+                  onLongPress={() =>
+                    navigation.emit({type: 'tabLongPress', target: route.key})
+                  }
+                />
+              );
+            })}
+          </View>
         </View>
-      </View>
-    </Animated.View>
+      </Animated.View>
+    </View>
   );
 }
 
