@@ -21,7 +21,7 @@ export function RoomsStackNavigator() {
         component={LiveRoomScreen}
         options={{
           animation: 'fade',
-          contentStyle: {backgroundColor: colors.liveBackground},
+          contentStyle: {backgroundColor: colors.background},
         }}
       />
     </Stack.Navigator>
