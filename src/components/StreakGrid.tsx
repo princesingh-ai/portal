@@ -17,12 +17,21 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const colorFor = (actionCount: number) => {
   if (actionCount === 0) {
-    return colors.iconCircle;
+    return colors.heatmap[0];
   }
-  if (actionCount <= 2) {
-    return colors.accentLight;
+  if (actionCount === 1) {
+    return colors.heatmap[1];
   }
-  return colors.accentPrimary;
+  if (actionCount <= 3) {
+    return colors.heatmap[2];
+  }
+  if (actionCount <= 5) {
+    return colors.heatmap[3];
+  }
+  if (actionCount <= 9) {
+    return colors.heatmap[4];
+  }
+  return colors.heatmap[5];
 };
 
 type StreakDayProps = {
@@ -99,6 +108,7 @@ export function StreakGrid({data}: StreakGridProps) {
   }, [data]);
 
   const selectedDay = selected !== null ? days[selected] : null;
+  const level = Math.max(1, Math.floor(currentStreak / 3) + 1);
 
   return (
     <View style={styles.card}>
@@ -108,11 +118,20 @@ export function StreakGrid({data}: StreakGridProps) {
             <Ionicons name="flame" size={15} color={colors.accentPrimary} />
           </View>
           <View style={styles.titleCopy}>
-            <Text style={styles.title}>Your streak</Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.title}>Your streak</Text>
+              <View style={styles.levelPill}>
+                <Text style={styles.levelText}>LVL {level}</Text>
+              </View>
+            </View>
             <Text style={styles.subtitle}>
               {currentStreak > 0
-                ? currentStreak + '-day streak · ' + activeDays + ' active days'
-                : activeDays + ' active days in 35'}
+                ? 'You are on a ' +
+                  currentStreak +
+                  '-day streak · ' +
+                  activeDays +
+                  ' active days'
+                : 'Make a move to start your streak'}
             </Text>
           </View>
         </View>
@@ -123,12 +142,12 @@ export function StreakGrid({data}: StreakGridProps) {
           style={styles.tooltip}>
           <Text numberOfLines={1} style={styles.tooltipText}>
             {selectedDay
-              ? 'Day ' +
+              ? '🔥 HYPE · Day ' +
                 ((selected ?? 0) + 1) +
-                ': ' +
+                ' · ' +
                 selectedDay.actionCount +
                 (selectedDay.actionCount === 1 ? ' action' : ' actions')
-              : 'Tap a day'}
+              : 'Tap a day for hype'}
           </Text>
         </Animated.View>
       </View>
@@ -152,14 +171,12 @@ export function StreakGrid({data}: StreakGridProps) {
 
       <View style={styles.legend}>
         <Text style={styles.legendText}>Less</Text>
-        {[colors.iconCircle, colors.accentLight, colors.accentPrimary].map(
-          color => (
-            <View
-              key={color}
-              style={[styles.legendDot, {backgroundColor: color}]}
-            />
-          ),
-        )}
+        {colors.heatmap.map(color => (
+          <View
+            key={color}
+            style={[styles.legendDot, {backgroundColor: color}]}
+          />
+        ))}
         <Text style={styles.legendText}>More</Text>
         <Text style={styles.legendSpacer}>Last 35 days</Text>
       </View>
@@ -198,6 +215,23 @@ const styles = StyleSheet.create({
   },
   titleCopy: {
     flex: 1,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  levelPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accentPrimary,
+  },
+  levelText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    color: colors.onAccent,
   },
   title: {
     fontSize: type.md,

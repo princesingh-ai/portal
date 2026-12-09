@@ -32,10 +32,12 @@ export const colors = {
     '#E5D5C6',
   ],
 
-  // Streak honeycomb, light -> dark as activity rises.
+  // Streak honeycomb, light peach -> deep terracotta as activity rises.
   streakEmpty: '#EAE3DB',
   streakLow: '#E8BBA1',
   streakHigh: '#D65A2A',
+  heatmap: ['#EFE6DD', '#F6D8C4', '#F0BC9C', '#E49A70', '#D6743F', '#A8431F'],
+  collage: ['#E8BBA1', '#D9A08A', '#C97B58', '#F2D9C8', '#B65E3C'],
 
   roomDark: '#241C19',
   roomDarkSurface: '#332824',

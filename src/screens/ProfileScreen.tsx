@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import FastImage from 'react-native-fast-image';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {
   useAnimatedStyle,
@@ -19,9 +20,11 @@ import Animated, {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {Avatar} from '../components/Avatar';
+import {StreakGrid} from '../components/StreakGrid';
 import type {RootStackParamList} from '../navigation/types';
 import {getMe} from '../services/api';
 import {useAuthStore} from '../store/useAuthStore';
+import {useHubStore} from '../store/useHubStore';
 import {useSocialStore} from '../store/useSocialStore';
 import {
   colors,
@@ -31,13 +34,38 @@ import {
   spacing,
   type as fontSizes,
 } from '../theme';
-import type {Profile} from '../types';
+import type {Post, Profile} from '../types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong.';
+
+function PostTile({post}: {post: Post}) {
+  return (
+    <View style={styles.tile}>
+      {post.imageUrl ? (
+        <FastImage
+          source={{uri: post.imageUrl, priority: 'normal'}}
+          style={styles.tileImage}
+          resizeMode="cover"
+        />
+      ) : (
+        <View style={styles.tileTextWrap}>
+          <View style={styles.tileBadge}>
+            <Text style={styles.tileBadgeText}>
+              {post.type === 'MILESTONE' ? 'MILESTONE' : 'NOTE'}
+            </Text>
+          </View>
+          <Text numberOfLines={5} style={styles.tileContent}>
+            {post.content}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -47,6 +75,8 @@ export function ProfileScreen() {
   const signOut = useAuthStore(state => state.signOut);
   const pendingRequests = useSocialStore(state => state.pendingRequests);
   const fetchRequests = useSocialStore(state => state.fetchRequests);
+  const streakData = useHubStore(state => state.streakData);
+  const fetchStreaks = useHubStore(state => state.fetchStreaks);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -74,7 +104,8 @@ export function ProfileScreen() {
     useCallback(() => {
       load();
       fetchRequests();
-    }, [fetchRequests, load]),
+      fetchStreaks();
+    }, [fetchRequests, fetchStreaks, load]),
   );
 
   const scale = useSharedValue(1);
@@ -90,30 +121,36 @@ export function ProfileScreen() {
   const username = profile?.user.username ?? cachedUser?.username ?? null;
   const bio = profile?.user.bio ?? cachedUser?.bio ?? null;
   const avatarUrl = profile?.user.avatarUrl ?? cachedUser?.avatarUrl;
+  const streak = profile?.currentStreak ?? 0;
+  const level = Math.max(1, Math.floor(streak / 3) + 1);
+  const posts = profile?.posts ?? [];
 
-  const stats = [
-    {
-      icon: 'flame' as IconName,
-      label: 'day streak',
-      value: profile?.currentStreak ?? 0,
-      tint: colors.accentPrimary,
-      iconStyle: styles.statIconWarm,
-    },
-    {
-      icon: 'document-text-outline' as IconName,
-      label: 'total posts',
-      value: profile?.totalPosts ?? 0,
-      tint: colors.textPrimary,
-      iconStyle: styles.statIconPosts,
-    },
-    {
-      icon: 'ribbon-outline' as IconName,
-      label: 'badges',
-      value: profile?.badges.length ?? 0,
-      tint: colors.gold,
-      iconStyle: styles.statIconActions,
-    },
-  ];
+  const stats = useMemo(
+    () => [
+      {
+        icon: 'flame' as IconName,
+        label: 'day streak',
+        value: streak,
+        tint: colors.accentPrimary,
+        iconStyle: styles.statIconWarm,
+      },
+      {
+        icon: 'document-text-outline' as IconName,
+        label: 'total posts',
+        value: profile?.totalPosts ?? 0,
+        tint: colors.textPrimary,
+        iconStyle: styles.statIconPosts,
+      },
+      {
+        icon: 'ribbon-outline' as IconName,
+        label: 'badges',
+        value: profile?.badges.length ?? 0,
+        tint: colors.gold,
+        iconStyle: styles.statIconActions,
+      },
+    ],
+    [profile?.badges.length, profile?.totalPosts, streak],
+  );
 
   return (
     <ScrollView
@@ -174,43 +211,59 @@ export function ProfileScreen() {
         </View>
       </View>
 
-      <View style={styles.identityCard}>
-        <View style={styles.avatarRing}>
-          <Avatar name={displayName} url={avatarUrl} size={84} />
+      <View style={styles.hero}>
+        <View style={styles.heroBlob} pointerEvents="none" />
+        <View style={styles.heroTape}>
+          <Text style={styles.heroTapeText}>THE MAIN CHARACTER</Text>
         </View>
-        <Text numberOfLines={1} style={styles.name}>
-          {displayName}
-        </Text>
-        {username ? (
-          <Text numberOfLines={1} style={styles.username}>
-            @{username}
-          </Text>
-        ) : null}
-        <View style={styles.emailRow}>
-          <Ionicons
-            name="mail-outline"
-            size={14}
-            color={colors.textSecondary}
-          />
-          <Text numberOfLines={1} style={styles.email}>
-            {email}
-          </Text>
+
+        <View style={styles.heroTop}>
+          <View style={styles.heroCopy}>
+            <Text numberOfLines={2} style={styles.name}>
+              {displayName}
+            </Text>
+            {username ? (
+              <Text numberOfLines={1} style={styles.username}>
+                @{username}
+              </Text>
+            ) : null}
+            <View style={styles.emailRow}>
+              <Ionicons
+                name="mail-outline"
+                size={13}
+                color="rgba(255,255,255,0.6)"
+              />
+              <Text numberOfLines={1} style={styles.email}>
+                {email}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.avatarRing}>
+            <Avatar name={displayName} url={avatarUrl} size={82} />
+            <View style={styles.levelPill}>
+              <Text style={styles.levelText}>LVL {level}</Text>
+            </View>
+          </View>
         </View>
 
         {bio ? <Text style={styles.bio}>{bio}</Text> : null}
 
-        {profile ? (
+        <View style={styles.heroFooter}>
           <View style={styles.memberBadge}>
             <Ionicons
-              name={profile.team ? 'people-outline' : 'rocket-outline'}
+              name={profile?.team ? 'people-outline' : 'rocket-outline'}
               size={13}
-              color={colors.accentPrimary}
+              color={colors.terracottaDeep}
             />
             <Text style={styles.memberBadgeText}>
-              {profile.team ?? 'Solo Founder'}
+              {profile?.team ?? 'Solo Founder'}
             </Text>
           </View>
-        ) : null}
+          <Text style={styles.heroStreak}>
+            {streak > 0 ? `🔥 ${streak}-day streak` : 'Start your first streak'}
+          </Text>
+        </View>
       </View>
 
       {loading && !profile ? (
@@ -241,6 +294,32 @@ export function ProfileScreen() {
           </View>
         ))}
       </View>
+
+      <StreakGrid data={streakData} />
+
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Your posts</Text>
+        <Text style={styles.sectionMeta}>{posts.length} recent</Text>
+      </View>
+
+      {posts.length > 0 ? (
+        <View style={styles.grid}>
+          {posts.map(post => (
+            <PostTile key={post.id} post={post} />
+          ))}
+        </View>
+      ) : (
+        <View style={styles.emptyPosts}>
+          <Ionicons
+            name="images-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.emptyPostsText}>
+            Post a win or a photo and it lands here.
+          </Text>
+        </View>
+      )}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Badges</Text>
@@ -355,14 +434,70 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
     color: colors.textPrimary,
   },
-  identityCard: {
-    alignItems: 'center',
+  hero: {
     marginTop: spacing.lg,
-    paddingVertical: spacing.xl,
-    paddingHorizontal: spacing.lg,
+    padding: spacing.lg,
     borderRadius: radii.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.terracottaDeep,
+    overflow: 'hidden',
     ...shadow.card,
+  },
+  heroBlob: {
+    position: 'absolute',
+    top: -70,
+    right: -60,
+    width: 200,
+    height: 200,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accentPrimary,
+    opacity: 0.55,
+  },
+  heroTape: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: 4,
+    backgroundColor: colors.accentLight,
+    transform: [{rotate: '-2deg'}],
+  },
+  heroTapeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 1.4,
+    color: colors.terracottaDeep,
+  },
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  heroCopy: {
+    flex: 1,
+  },
+  name: {
+    fontSize: 34,
+    lineHeight: 36,
+    fontWeight: '900',
+    letterSpacing: -1.4,
+    color: colors.onAccent,
+  },
+  username: {
+    marginTop: 4,
+    fontSize: fontSizes.sm,
+    fontWeight: '800',
+    color: colors.accentLight,
+  },
+  emailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: spacing.sm,
+  },
+  email: {
+    maxWidth: 190,
+    fontSize: fontSizes.xs,
+    color: 'rgba(255,255,255,0.6)',
   },
   avatarRing: {
     padding: 4,
@@ -371,52 +506,53 @@ const styles = StyleSheet.create({
     borderColor: colors.accentLight,
     backgroundColor: colors.surface,
   },
-  name: {
-    marginTop: spacing.md,
-    fontSize: fontSizes.xl,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    color: colors.textPrimary,
+  levelPill: {
+    position: 'absolute',
+    bottom: -8,
+    alignSelf: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accentPrimary,
   },
-  emailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: spacing.xs,
-  },
-  username: {
-    marginTop: 2,
-    fontSize: fontSizes.sm,
-    fontWeight: '700',
-    color: colors.accentPrimary,
+  levelText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    color: colors.onAccent,
   },
   bio: {
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
     fontSize: fontSizes.sm,
     lineHeight: 20,
-    textAlign: 'center',
-    color: colors.textSecondary,
+    color: 'rgba(255,255,255,0.78)',
   },
-  email: {
-    maxWidth: 240,
-    fontSize: fontSizes.sm,
-    color: colors.textSecondary,
+  heroFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
   },
   memberBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceHighlight,
+    backgroundColor: colors.accentLight,
   },
   memberBadgeText: {
     fontSize: fontSizes.xs,
     fontWeight: '800',
     letterSpacing: 0.3,
-    color: colors.accentPrimary,
+    color: colors.terracottaDeep,
+  },
+  heroStreak: {
+    fontSize: fontSizes.xs,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.72)',
   },
   loader: {
     marginTop: spacing.lg,
@@ -501,6 +637,62 @@ const styles = StyleSheet.create({
   sectionMeta: {
     fontSize: fontSizes.xs,
     fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  tile: {
+    width: '48%',
+    height: 160,
+    borderRadius: radii.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    ...shadow.card,
+  },
+  tileImage: {
+    width: '100%',
+    height: '100%',
+  },
+  tileTextWrap: {
+    flex: 1,
+    padding: spacing.md,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  tileBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: colors.accentPrimary,
+  },
+  tileBadgeText: {
+    fontSize: 8,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    color: colors.onAccent,
+  },
+  tileContent: {
+    marginTop: spacing.sm,
+    fontSize: fontSizes.sm,
+    lineHeight: 19,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  emptyPosts: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  emptyPostsText: {
+    flex: 1,
+    fontSize: fontSizes.xs,
+    lineHeight: 17,
     color: colors.textSecondary,
   },
   badgeWrap: {
