@@ -6,6 +6,7 @@ export type RootStackParamList = {
   UserProfile: {userId: string};
   EditProfile: undefined;
   Requests: undefined;
+  Notifications: undefined;
 };
 
 /** Route params for the floating-dock tabs. */
