@@ -1,6 +1,7 @@
 import React, {memo, useCallback, useState} from 'react';
 import {Pressable, Share, StyleSheet, Text, View} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import FastImage from 'react-native-fast-image';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -10,6 +11,7 @@ import Animated, {
 
 import {colors, layout, radii, shadow, spacing, type} from '../theme';
 import {toast} from '../store/useToastStore';
+import {useHubStore} from '../store/useHubStore';
 import type {Post} from '../types';
 import {formatChatTime} from '../utils/time';
 import {Avatar} from './Avatar';
@@ -35,7 +37,9 @@ export const PostCard = memo(function PostCard({
 }: PostCardProps) {
   const heartScale = useSharedValue(1);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [commentDelta, setCommentDelta] = useState(0);
+  const incrementCommentCount = useHubStore(
+    state => state.incrementCommentCount,
+  );
 
   const heartStyle = useAnimatedStyle(() => ({
     transform: [{scale: heartScale.value}],
@@ -67,7 +71,8 @@ export const PostCard = memo(function PostCard({
   const milestone = post.type === 'MILESTONE';
   const image = post.type === 'IMAGE';
   const timestamp = new Date(post.createdAt).getTime();
-  const commentCount = (post.commentCount ?? 0) + commentDelta;
+  const commentCount = post.commentCount ?? 0;
+  const likeCount = post.likeCount ?? 0;
   const repostCount = (post.repostCount ?? 0) + (reposted ? 1 : 0);
 
   return (
@@ -121,19 +126,27 @@ export const PostCard = memo(function PostCard({
         </View>
       ) : null}
 
-      <Text style={styles.body}>{post.content}</Text>
+      {post.content ? <Text style={styles.body}>{post.content}</Text> : null}
 
       {image ? (
-        <View style={styles.media}>
-          <View style={styles.mediaIcon}>
-            <Ionicons
-              name="image-outline"
-              size={24}
-              color={colors.accentPrimary}
-            />
+        post.imageUrl ? (
+          <FastImage
+            source={{uri: post.imageUrl, priority: 'normal'}}
+            style={styles.photo}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={styles.media}>
+            <View style={styles.mediaIcon}>
+              <Ionicons
+                name="image-outline"
+                size={24}
+                color={colors.accentPrimary}
+              />
+            </View>
+            <Text style={styles.mediaLabel}>CAMPUS MOMENT</Text>
           </View>
-          <Text style={styles.mediaLabel}>CAMPUS MOMENT</Text>
-        </View>
+        )
       ) : null}
 
       <View style={styles.actions}>
@@ -151,7 +164,7 @@ export const PostCard = memo(function PostCard({
             />
           </Animated.View>
           <Text style={[styles.actionText, liked && styles.likedText]}>
-            {liked ? 'Liked' : 'Like'}
+            {likeCount > 0 ? likeCount : liked ? 'Liked' : 'Like'}
           </Text>
         </Pressable>
 
@@ -204,7 +217,7 @@ export const PostCard = memo(function PostCard({
         postId={post.id}
         visible={commentsOpen}
         onClose={() => setCommentsOpen(false)}
-        onCommentAdded={() => setCommentDelta(count => count + 1)}
+        onCommentAdded={() => incrementCommentCount(post.id)}
       />
     </View>
   );
@@ -294,6 +307,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  photo: {
+    height: 230,
+    marginTop: spacing.md,
+    borderRadius: radii.md,
     backgroundColor: colors.surfaceHighlight,
   },
   mediaIcon: {

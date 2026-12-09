@@ -18,15 +18,17 @@ const authorInclude = {
   author: {
     select: {id: true, name: true, avatarUrl: true},
   },
-  _count: {select: {comments: true}},
+  likes: {select: {userId: true}},
+  _count: {select: {comments: true, likes: true}},
 };
 
 /** Keep the API shape flat enough for the cards, without leaking private fields. */
-const serializePost = post => ({
+const serializePost = (post, viewerId) => ({
   id: post.id,
   authorId: post.authorId,
   content: post.content,
   type: post.type,
+  imageUrl: post.imageUrl ?? null,
   createdAt: post.createdAt,
   author: {
     id: post.author.id,
@@ -35,6 +37,10 @@ const serializePost = post => ({
   },
   authorName: post.author.name ?? 'Projectile member',
   commentCount: post._count?.comments ?? 0,
+  likeCount: post._count?.likes ?? 0,
+  likedByMe: viewerId
+    ? (post.likes ?? []).some(like => like.userId === viewerId)
+    : false,
   repostCount: post.repostCount ?? 0,
 });
 
@@ -51,34 +57,76 @@ const serializeComment = comment => ({
   authorName: comment.author.name ?? 'Projectile member',
 });
 
-router.get('/posts', async (_req, res) => {
+router.get('/posts', async (req, res) => {
   const posts = await prisma.post.findMany({
     orderBy: {createdAt: 'desc'},
     take: 50,
-    include: authorInclude,
+    include: {
+      ...authorInclude,
+      likes: {where: {userId: req.user.id}, select: {userId: true}},
+    },
   });
-  res.json(posts.map(serializePost));
+  res.json(posts.map(post => serializePost(post, req.user.id)));
 });
 
 router.post('/posts', async (req, res) => {
   const content = String(req.body?.content ?? '').trim();
   const type = String(req.body?.type ?? 'TEXT').toUpperCase();
+  const rawImageUrl = String(req.body?.imageUrl ?? '').trim();
+  const imageUrl = rawImageUrl || null;
 
-  if (!content) {
-    return res.status(400).json({error: 'Post content is required.'});
+  if (!content && !imageUrl) {
+    return res
+      .status(400)
+      .json({error: 'Post content or a photo is required.'});
   }
   if (content.length > 1000) {
     return res.status(400).json({error: 'Post is too long.'});
+  }
+  if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+    return res.status(400).json({error: 'Photo URL is invalid.'});
   }
   if (!POST_TYPES.includes(type)) {
     return res.status(400).json({error: 'Unknown post type.'});
   }
 
   const post = await prisma.post.create({
-    data: {authorId: req.user.id, content, type},
+    data: {
+      authorId: req.user.id,
+      content,
+      type: imageUrl ? 'IMAGE' : type,
+      imageUrl,
+    },
     include: authorInclude,
   });
-  res.status(201).json(serializePost(post));
+  res.status(201).json(serializePost(post, req.user.id));
+});
+
+router.post('/posts/:id/like', async (req, res) => {
+  const postId = req.params.id;
+  const userId = req.user.id;
+
+  const post = await prisma.post.findUnique({
+    where: {id: postId},
+    select: {id: true},
+  });
+  if (!post) {
+    return res.status(404).json({error: 'Post not found.'});
+  }
+
+  const existing = await prisma.like.findUnique({
+    where: {postId_userId: {postId, userId}},
+    select: {id: true},
+  });
+
+  if (existing) {
+    await prisma.like.delete({where: {id: existing.id}});
+  } else {
+    await prisma.like.create({data: {postId, userId}});
+  }
+
+  const likeCount = await prisma.like.count({where: {postId}});
+  res.json({liked: !existing, likeCount});
 });
 
 router.get('/posts/:id/comments', async (req, res) => {
@@ -171,7 +219,7 @@ router.get('/streaks', async (req, res) => {
 
 router.get('/me', async (req, res) => {
   const userId = req.user.id;
-  const [user, totalPosts, activities, team] = await Promise.all([
+  const [user, totalPosts, activities, posts, team] = await Promise.all([
     prisma.user.findUnique({
       where: {id: userId},
       select: {
@@ -188,6 +236,12 @@ router.get('/me', async (req, res) => {
       where: {userId, actionCount: {gt: 0}},
       orderBy: {date: 'desc'},
       take: 366,
+    }),
+    prisma.post.findMany({
+      where: {authorId: userId},
+      orderBy: {createdAt: 'desc'},
+      take: 30,
+      include: authorInclude,
     }),
     prisma.thread.findFirst({
       where: {
@@ -248,6 +302,7 @@ router.get('/me', async (req, res) => {
     currentStreak,
     totalActions,
     badges,
+    posts: posts.map(post => serializePost(post, userId)),
     team: team?.name?.trim() || null,
   });
 });

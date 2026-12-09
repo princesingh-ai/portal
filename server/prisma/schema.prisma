@@ -34,6 +34,7 @@ model User {
   messages         Message[]
   posts            Post[]
   comments         Comment[]
+  likes            Like[]
   activities       UserActivity[]
   hostedRooms      Room[]
   sentRequests     Friendship[]   @relation("Requester")
@@ -102,13 +103,28 @@ model Post {
   authorId    String
   content     String
   type        PostType @default(TEXT)
+  imageUrl    String?
   repostCount Int      @default(0)
   createdAt   DateTime @default(now())
 
   author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   comments Comment[]
+  likes    Like[]
 
   @@index([createdAt])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@index([userId])
 }
 
 model Comment {

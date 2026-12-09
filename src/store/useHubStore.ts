@@ -4,6 +4,7 @@ import {create} from 'zustand';
 import {
   API_URL,
   createPost as apiCreatePost,
+  likePost,
   repostPost,
 } from '../services/api';
 import type {Post, UserActivity} from '../types';
@@ -25,7 +26,7 @@ const authHeaders = () => {
 type HubState = {
   posts: Post[];
   streakData: UserActivity[];
-  /** Local-only likes, keyed by post id so recycled cards cannot leak state. */
+  /** Liked post ids, seeded from the feed and toggled optimistically. */
   likedPostIds: string[];
   /** Posts reposted in this session; the count adds one until the next fetch. */
   repostedPostIds: string[];
@@ -37,9 +38,11 @@ type HubState = {
   fetchFeed: () => Promise<void>;
   fetchStreaks: () => Promise<void>;
   refresh: () => Promise<void>;
-  createPost: (content: string) => Promise<boolean>;
-  toggleLike: (postId: string) => void;
+  createPost: (content: string, imageUrl?: string) => Promise<boolean>;
+  toggleLike: (postId: string) => Promise<void>;
   repost: (postId: string) => Promise<boolean>;
+  /** Bumps a card's comment count after a comment is accepted by the server. */
+  incrementCommentCount: (postId: string) => void;
   reset: () => void;
 };
 
@@ -62,7 +65,12 @@ export const useHubStore = create<HubState>((set, get) => ({
       const {data} = await axios.get<Post[]>(`${API_URL}/api/posts`, {
         headers: authHeaders(),
       });
-      set({posts: data, loadingFeed: false, repostedPostIds: []});
+      set({
+        posts: data,
+        likedPostIds: data.filter(post => post.likedByMe).map(post => post.id),
+        loadingFeed: false,
+        repostedPostIds: [],
+      });
     } catch (error) {
       set({loadingFeed: false, error: messageOf(error)});
     }
@@ -87,14 +95,15 @@ export const useHubStore = create<HubState>((set, get) => ({
     await Promise.all([get().fetchFeed(), get().fetchStreaks()]);
   },
 
-  createPost: async content => {
+  createPost: async (content, imageUrl) => {
     const author = useAuthStore.getState().user;
     const optimisticId = `local-${Date.now()}`;
     const optimistic: Post = {
       id: optimisticId,
       authorId: author?.id ?? '',
       content,
-      type: 'TEXT',
+      type: imageUrl ? 'IMAGE' : 'TEXT',
+      imageUrl: imageUrl ?? null,
       createdAt: new Date().toISOString(),
       author: {
         id: author?.id ?? '',
@@ -113,7 +122,11 @@ export const useHubStore = create<HubState>((set, get) => ({
     }));
 
     try {
-      const created = await apiCreatePost(content);
+      const created = await apiCreatePost(
+        content,
+        imageUrl ? 'IMAGE' : 'TEXT',
+        imageUrl,
+      );
       // shortcut: the optimistic row keeps its local id until the next feed
       // refresh, so the slide-in is not interrupted by a remount.
       set(state => ({
@@ -133,13 +146,61 @@ export const useHubStore = create<HubState>((set, get) => ({
     }
   },
 
-  toggleLike: postId => {
+  toggleLike: async postId => {
+    const wasLiked = get().likedPostIds.includes(postId);
+    const previousIds = get().likedPostIds;
+    const previousCount =
+      get().posts.find(post => post.id === postId)?.likeCount ?? 0;
+
     set(state => ({
-      likedPostIds: state.likedPostIds.includes(postId)
+      error: null,
+      likedPostIds: wasLiked
         ? state.likedPostIds.filter(id => id !== postId)
         : [...state.likedPostIds, postId],
+      posts: state.posts.map(post =>
+        post.id === postId
+          ? {
+              ...post,
+              likeCount: Math.max(0, previousCount + (wasLiked ? -1 : 1)),
+              likedByMe: !wasLiked,
+            }
+          : post,
+      ),
     }));
+
+    try {
+      const result = await likePost(postId);
+      set(state => ({
+        likedPostIds: result.liked
+          ? [...new Set([...state.likedPostIds, postId])]
+          : state.likedPostIds.filter(id => id !== postId),
+        posts: state.posts.map(post =>
+          post.id === postId
+            ? {...post, likeCount: result.likeCount, likedByMe: result.liked}
+            : post,
+        ),
+      }));
+    } catch (error) {
+      set(state => ({
+        likedPostIds: previousIds,
+        posts: state.posts.map(post =>
+          post.id === postId
+            ? {...post, likeCount: previousCount, likedByMe: wasLiked}
+            : post,
+        ),
+        error: messageOf(error),
+      }));
+    }
   },
+
+  incrementCommentCount: postId =>
+    set(state => ({
+      posts: state.posts.map(post =>
+        post.id === postId
+          ? {...post, commentCount: post.commentCount + 1}
+          : post,
+      ),
+    })),
 
   repost: async postId => {
     if (get().repostedPostIds.includes(postId)) {

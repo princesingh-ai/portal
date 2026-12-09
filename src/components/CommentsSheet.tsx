@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import {FlashList} from '@shopify/flash-list';
+import {BlurView} from '@react-native-community/blur';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {SlideInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -132,6 +133,13 @@ export function CommentsSheet({
           <Animated.View
             entering={SlideInDown.duration(240)}
             style={[styles.sheet, {paddingBottom: insets.bottom + spacing.sm}]}>
+            <BlurView
+              style={StyleSheet.absoluteFill}
+              blurType="light"
+              blurAmount={30}
+              reducedTransparencyFallbackColor={colors.background}
+            />
+            <View style={[StyleSheet.absoluteFill, styles.sheetTint]} />
             <View style={styles.handle} />
             <View style={styles.header}>
               <Text style={styles.title}>Comments</Text>
@@ -219,6 +227,12 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     backgroundColor: colors.background,
+    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderColor: colors.glassBorder,
+  },
+  sheetTint: {
+    backgroundColor: 'rgba(249, 247, 243, 0.72)',
   },
   handle: {
     alignSelf: 'center',

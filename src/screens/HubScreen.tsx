@@ -63,8 +63,8 @@ export function HubScreen() {
   }, [refresh]);
 
   const handleCreate = useCallback(
-    async (content: string) => {
-      const ok = await createPost(content);
+    async (content: string, imageUrl?: string) => {
+      const ok = await createPost(content, imageUrl);
       if (ok) {
         setComposing(false);
       }
