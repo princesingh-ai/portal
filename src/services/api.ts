@@ -95,6 +95,7 @@ export const updateProfile = (data: {
   name?: string;
   username?: string;
   bio?: string;
+  avatarUrl?: string;
 }) => request<SessionUser>('/api/users/profile', {method: 'PUT', body: data});
 
 export const searchUsers = (query: string) =>
@@ -129,10 +130,14 @@ export const getUserProfile = (userId: string) =>
 export const getOrCreateDirectThread = (userId: string) =>
   request<{id: string}>('/threads/direct', {method: 'POST', body: {userId}});
 
-export const createPost = (content: string, type: PostType = 'TEXT') =>
+export const createPost = (
+  content: string,
+  type: PostType = 'TEXT',
+  imageUrl?: string,
+) =>
   request<Post>('/api/posts', {
     method: 'POST',
-    body: {content, type},
+    body: {content, type, ...(imageUrl ? {imageUrl} : {})},
   });
 
 export const getComments = (postId: string) =>
@@ -146,6 +151,11 @@ export const createComment = (postId: string, content: string) =>
 
 export const repostPost = (postId: string) =>
   request<{repostCount: number}>(`/api/posts/${postId}/repost`, {
+    method: 'POST',
+  });
+
+export const likePost = (postId: string) =>
+  request<{liked: boolean; likeCount: number}>(`/api/posts/${postId}/like`, {
     method: 'POST',
   });
 

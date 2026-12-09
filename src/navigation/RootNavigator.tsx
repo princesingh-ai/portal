@@ -8,6 +8,7 @@ import {GlassDock} from '../components/GlassDock';
 import {ChatStackNavigator} from './ChatStackNavigator';
 import {EditProfileScreen} from '../screens/EditProfileScreen';
 import {HubScreen} from '../screens/HubScreen';
+import {NotificationsScreen} from '../screens/NotificationsScreen';
 import {ProfileScreen} from '../screens/ProfileScreen';
 import {ProfileSetupScreen} from '../screens/ProfileSetupScreen';
 import {RequestsScreen} from '../screens/RequestsScreen';
@@ -67,6 +68,7 @@ export function RootNavigator() {
       <Stack.Screen name="UserProfile" component={UserProfileScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="Requests" component={RequestsScreen} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} />
     </Stack.Navigator>
   );
 }

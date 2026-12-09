@@ -10,20 +10,29 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import FastImage from 'react-native-fast-image';
+import {launchImageLibrary} from 'react-native-image-picker';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import Animated, {SlideInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import {uploadMedia} from '../services/api';
 import {useAuthStore} from '../store/useAuthStore';
 import {colors, layout, radii, spacing, type} from '../theme';
 import {Avatar} from './Avatar';
 
 const MAX_LENGTH = 500;
 
+type PickedImage = {
+  uri: string;
+  fileName?: string;
+  type?: string;
+};
+
 type CreatePostModalProps = {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (content: string) => Promise<boolean>;
+  onSubmit: (content: string, imageUrl?: string) => Promise<boolean>;
 };
 
 export function CreatePostModal({
@@ -35,19 +44,44 @@ export function CreatePostModal({
   const user = useAuthStore(state => state.user);
   const displayName = user?.name?.trim() || 'Projectile member';
   const [content, setContent] = useState('');
+  const [image, setImage] = useState<PickedImage | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const trimmed = content.trim();
-  const canPost = trimmed.length > 0 && !submitting;
+  const canPost = (trimmed.length > 0 || Boolean(image)) && !submitting;
+
+  const reset = () => {
+    setContent('');
+    setImage(null);
+    setError(null);
+  };
 
   const close = () => {
     if (submitting) {
       return;
     }
-    setContent('');
-    setError(null);
+    reset();
     onClose();
+  };
+
+  const pickPhoto = async () => {
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 1,
+      quality: 0.8,
+      maxWidth: 1600,
+      maxHeight: 1600,
+    });
+    const asset = result.assets?.[0];
+    if (asset?.uri) {
+      setImage({
+        uri: asset.uri,
+        fileName: asset.fileName ?? undefined,
+        type: asset.type ?? undefined,
+      });
+      setError(null);
+    }
   };
 
   const handlePost = async () => {
@@ -56,13 +90,30 @@ export function CreatePostModal({
     }
     setSubmitting(true);
     setError(null);
-    const ok = await onSubmit(trimmed);
-    setSubmitting(false);
-    if (ok) {
-      setContent('');
-      onClose();
-    } else {
-      setError("Couldn't post just now. Check your connection and try again.");
+    try {
+      let imageUrl: string | undefined;
+      if (image) {
+        imageUrl = await uploadMedia(
+          image.uri,
+          image.fileName ?? `post-${Date.now()}.jpg`,
+          image.type ?? 'image/jpeg',
+        );
+      }
+      const ok = await onSubmit(trimmed, imageUrl);
+      if (ok) {
+        reset();
+        onClose();
+      } else {
+        setError(
+          "Couldn't post just now. Check your connection and try again.",
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not upload the photo.',
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -125,25 +176,49 @@ export function CreatePostModal({
                 placeholderTextColor={colors.textSecondary}
                 style={styles.input}
                 multiline
-                autoFocus
+                autoFocus={!image}
                 maxLength={MAX_LENGTH}
                 textAlignVertical="top"
                 accessibilityLabel="Post content"
               />
 
+              {image ? (
+                <View style={styles.previewWrap}>
+                  <FastImage
+                    source={{uri: image.uri}}
+                    style={styles.preview}
+                    resizeMode="cover"
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove photo"
+                    hitSlop={spacing.sm}
+                    onPress={() => setImage(null)}
+                    style={styles.removePhoto}>
+                    <Ionicons name="close" size={16} color={colors.onAccent} />
+                  </Pressable>
+                </View>
+              ) : null}
+
               <View style={styles.footerRow}>
-                <View
+                <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Photo attachments coming soon"
-                  accessibilityState={{disabled: true}}
-                  style={styles.attach}>
+                  accessibilityLabel="Add a photo"
+                  onPress={pickPhoto}
+                  disabled={submitting}
+                  style={({pressed}) => [
+                    styles.attach,
+                    pressed && styles.pressed,
+                  ]}>
                   <Ionicons
                     name="image-outline"
                     size={17}
-                    color={colors.textSecondary}
+                    color={colors.accentPrimary}
                   />
-                  <Text style={styles.attachText}>Photos soon</Text>
-                </View>
+                  <Text style={styles.attachText}>
+                    {image ? 'Change photo' : 'Add photo'}
+                  </Text>
+                </Pressable>
                 <Text style={styles.count}>
                   {content.length}/{MAX_LENGTH}
                 </Text>
@@ -243,7 +318,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginTop: spacing.lg,
     padding: spacing.lg,
-    minHeight: 160,
+    minHeight: 140,
     borderRadius: radii.card,
     borderWidth: 2,
     borderColor: colors.border,
@@ -251,6 +326,27 @@ const styles = StyleSheet.create({
     fontSize: type.lg,
     lineHeight: 26,
     color: colors.textPrimary,
+  },
+  previewWrap: {
+    marginTop: spacing.md,
+    borderRadius: radii.card,
+    overflow: 'hidden',
+  },
+  preview: {
+    width: '100%',
+    height: 180,
+    backgroundColor: colors.surfaceHighlight,
+  },
+  removePhoto: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    width: 28,
+    height: 28,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(42, 33, 29, 0.62)',
   },
   footerRow: {
     flexDirection: 'row',
@@ -269,8 +365,8 @@ const styles = StyleSheet.create({
   },
   attachText: {
     fontSize: type.xs,
-    fontWeight: '600',
-    color: colors.textSecondary,
+    fontWeight: '700',
+    color: colors.accentPrimary,
   },
   count: {
     fontSize: type.xs,

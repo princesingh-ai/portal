@@ -325,7 +325,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
               <FastImage
                 source={{uri: message.mediaUrl, priority: 'normal'}}
                 style={styles.media}
-                objectFit="cover"
+                resizeMode="cover"
               />
               <View style={styles.mediaMeta}>
                 <Text style={styles.mediaTime}>

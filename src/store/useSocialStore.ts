@@ -35,6 +35,7 @@ type SocialState = {
     name?: string;
     username?: string;
     bio?: string;
+    avatarUrl?: string;
   }) => Promise<boolean>;
   fetchFriends: () => Promise<void>;
   fetchRequests: () => Promise<void>;

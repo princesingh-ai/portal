@@ -100,6 +100,8 @@ export interface Post {
   authorId: string;
   content: string;
   type: PostType;
+  /** Uploaded image URL for IMAGE posts. */
+  imageUrl?: string | null;
   /** ISO timestamp from the API. */
   createdAt: string;
   author: PostAuthor;
@@ -107,6 +109,8 @@ export interface Post {
   authorName: string;
   commentCount: number;
   repostCount: number;
+  likeCount?: number;
+  likedByMe?: boolean;
 }
 
 export interface PostComment {
@@ -159,6 +163,8 @@ export interface Profile {
   currentStreak: number;
   totalActions: number;
   badges: ProfileBadge[];
+  /** The signed-in user's most recent posts, newest first. */
+  posts: Post[];
   /** Name of the user's team thread, or null for a solo founder. */
   team: string | null;
 }

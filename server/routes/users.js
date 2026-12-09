@@ -153,6 +153,14 @@ router.put('/profile', async (req, res) => {
     data.bio = bio || null;
   }
 
+  if (req.body?.avatarUrl !== undefined) {
+    const avatarUrl = String(req.body.avatarUrl).trim();
+    if (avatarUrl && !/^https?:\/\//i.test(avatarUrl)) {
+      return res.status(400).json({error: 'Photo URL is invalid.'});
+    }
+    data.avatarUrl = avatarUrl || null;
+  }
+
   if (req.body?.username !== undefined) {
     const username = String(req.body.username)
       .trim()
@@ -278,7 +286,8 @@ router.get('/:id', async (req, res) => {
       take: 20,
       include: {
         author: {select: {id: true, name: true, avatarUrl: true}},
-        _count: {select: {comments: true}},
+        likes: {where: {userId: me}, select: {userId: true}},
+        _count: {select: {comments: true, likes: true}},
       },
     }),
     prisma.friendship.findFirst({
@@ -296,7 +305,7 @@ router.get('/:id', async (req, res) => {
     isSelf: userId === me,
     friendsCount,
     friendshipStatus: userId === me ? 'self' : statusOf(friendship, me),
-    posts: posts.map(serializePost),
+    posts: posts.map(post => serializePost(post, me)),
   });
 });
 

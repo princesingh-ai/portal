@@ -358,6 +358,13 @@ export function ChatDetailScreen({
 
   return (
     <View style={styles.root}>
+      {/* Faint brand texture so the conversation does not sit on flat white. */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={styles.textureBand} />
+        <Text style={styles.textureMark}>P</Text>
+        <Text style={styles.textureWord}>PRABODH · BUILD IN PUBLIC</Text>
+      </View>
+
       <View style={[styles.header, {paddingTop: insets.top + spacing.sm}]}>
         <Pressable
           accessibilityRole="button"
@@ -481,6 +488,38 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.5,
+  },
+  textureBand: {
+    position: 'absolute',
+    top: 180,
+    left: -120,
+    width: 520,
+    height: 220,
+    borderRadius: 220,
+    backgroundColor: colors.surfaceHighlight,
+    opacity: 0.45,
+    transform: [{rotate: '-14deg'}],
+  },
+  textureMark: {
+    position: 'absolute',
+    top: 110,
+    right: -34,
+    fontSize: 280,
+    lineHeight: 300,
+    fontWeight: '900',
+    color: colors.accentLight,
+    opacity: 0.18,
+  },
+  textureWord: {
+    position: 'absolute',
+    bottom: 190,
+    left: -30,
+    fontSize: 34,
+    fontWeight: '900',
+    letterSpacing: 6,
+    color: colors.textPrimary,
+    opacity: 0.035,
+    transform: [{rotate: '-16deg'}],
   },
   header: {
     flexDirection: 'row',
