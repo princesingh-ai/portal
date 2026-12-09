@@ -13,6 +13,7 @@ import AudioRecorderPlayer from 'react-native-audio-recorder-player';
 import Animated, {
   FadeIn,
   FadeOut,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -22,13 +23,27 @@ import Animated, {
 
 import {toast} from '../store/useToastStore';
 import {colors, shadow, spacing, type as fontSizes} from '../theme';
-import {GiphySheet} from './GiphySheet';
+import {MediaSheet} from './MediaSheet';
 
 const formatDuration = (seconds: number) => {
   const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
   const rest = String(seconds % 60).padStart(2, '0');
   return `${minutes}:${rest}`;
 };
+
+type RecordBarProps = {
+  index: number;
+  wave: SharedValue<number>;
+};
+
+function RecordBar({index, wave}: RecordBarProps) {
+  const base = [0.55, 0.9, 0.7, 1, 0.65, 0.85][index % 6];
+  const style = useAnimatedStyle(() => ({
+    transform: [{scaleY: 0.3 + wave.value * base}],
+  }));
+
+  return <Animated.View style={[styles.waveBar, style]} />;
+}
 
 type ChatComposerProps = {
   value: string;
@@ -49,9 +64,10 @@ export function ChatComposer({
 }: ChatComposerProps) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [gifOpen, setGifOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const recorder = useRef(new AudioRecorderPlayer()).current;
   const elapsedRef = useRef(0);
+  const wave = useSharedValue(0);
 
   const typing = !recording && value.trim().length > 0;
   const action = recording ? 'stop' : typing ? 'send' : 'mic';
@@ -76,25 +92,11 @@ export function ChatComposer({
     transform: [{scale: 0.7 + actionProgress.value * 0.3}],
   }));
 
-  // Collapsing the slot (plus its gap) is what makes the input widen smoothly
-  // rather than jump the moment the camera fades.
-  const cameraSlotStyle = useAnimatedStyle(() => {
-    const progress = Math.min(1, Math.max(0, actionProgress.value));
-    return {
-      width: 44 * (1 - progress),
-      marginRight: -spacing.sm * progress,
-      opacity: 1 - progress,
-    };
-  });
-
-  const pulse = useSharedValue(1);
   useEffect(() => {
-    pulse.value = recording
-      ? withRepeat(withTiming(0.3, {duration: 700}), -1, true)
-      : withTiming(1, {duration: 160});
-  }, [pulse, recording]);
-
-  const dotStyle = useAnimatedStyle(() => ({opacity: pulse.value}));
+    wave.value = recording
+      ? withRepeat(withTiming(1, {duration: 520}), -1, true)
+      : withTiming(0, {duration: 160});
+  }, [recording, wave]);
 
   const startRecording = useCallback(async () => {
     if (Platform.OS === 'android') {
@@ -114,10 +116,22 @@ export function ChatComposer({
       setRecording(true);
       recorder.addRecordBackListener(event => {
         elapsedRef.current = event.currentPosition;
+        // The waveform runs on the UI thread; only the clock text ticks here.
         setElapsed(Math.floor(event.currentPosition / 1000));
       });
     } catch {
       toast('Could not start recording.');
+    }
+  }, [recorder]);
+
+  const resetRecording = useCallback(async () => {
+    setRecording(false);
+    setElapsed(0);
+    recorder.removeRecordBackListener();
+    try {
+      await recorder.stopRecorder();
+    } catch {
+      // Nothing to clean up.
     }
   }, [recorder]);
 
@@ -151,6 +165,21 @@ export function ChatComposer({
     }
   }, [onSend, typing]);
 
+  const handleAction = useCallback(() => {
+    if (recording) {
+      stopRecording();
+    } else if (typing) {
+      handleSend();
+    } else {
+      startRecording();
+    }
+  }, [handleSend, recording, startRecording, stopRecording, typing]);
+
+  const insertEmoji = useCallback(
+    (emoji: string) => onChangeText(`${value}${emoji}`),
+    [onChangeText, value],
+  );
+
   return (
     <View style={[styles.wrap, {marginBottom: spacing.sm + bottomInset}]}>
       <View style={styles.bar}>
@@ -159,12 +188,22 @@ export function ChatComposer({
             entering={FadeIn.duration(180)}
             exiting={FadeOut.duration(120)}
             style={styles.body}>
-            <View style={styles.recordLeft}>
-              <Animated.View style={[styles.dot, dotStyle]} />
-              <Text style={styles.timer}>{formatDuration(elapsed)}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel voice note"
+              hitSlop={spacing.sm}
+              onPress={resetRecording}
+              style={styles.circle}>
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
+            </Pressable>
+            <View style={styles.waveform}>
+              {[0, 1, 2, 3, 4, 5, 6].map(index => (
+                <RecordBar key={index} index={index} wave={wave} />
+              ))}
             </View>
+            <Text style={styles.timer}>{formatDuration(elapsed)}</Text>
             <Text numberOfLines={1} style={styles.hint}>
-              Slide to cancel
+              Tap stop to send
             </Text>
           </Animated.View>
         ) : (
@@ -174,30 +213,15 @@ export function ChatComposer({
             style={styles.body}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Emoji"
-              hitSlop={spacing.sm}>
-              <Ionicons
-                name="happy-outline"
-                size={22}
-                color={colors.textSecondary}
-              />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Attach"
+              accessibilityLabel="Emojis, GIFs and stickers"
               hitSlop={spacing.sm}
+              onPress={() => setMediaOpen(true)}
               style={styles.circle}>
-              <Ionicons name="attach" size={20} color={colors.textSecondary} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Send a GIF"
-              hitSlop={spacing.sm}
-              onPress={() => setGifOpen(true)}
-              style={styles.gifButton}>
-              <Text style={styles.gifText}>GIF</Text>
+              <Ionicons
+                name="albums-outline"
+                size={20}
+                color={colors.accentPrimary}
+              />
             </Pressable>
 
             <TextInput
@@ -211,22 +235,6 @@ export function ChatComposer({
               returnKeyType="send"
               accessibilityLabel="Message"
             />
-
-            <Animated.View
-              pointerEvents={typing ? 'none' : 'auto'}
-              style={[styles.cameraSlot, cameraSlotStyle]}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Camera"
-                hitSlop={spacing.sm}
-                style={styles.circle}>
-                <Ionicons
-                  name="camera-outline"
-                  size={20}
-                  color={colors.textSecondary}
-                />
-              </Pressable>
-            </Animated.View>
           </Animated.View>
         )}
 
@@ -234,15 +242,12 @@ export function ChatComposer({
           accessibilityRole="button"
           accessibilityLabel={
             recording
-              ? 'Stop recording'
+              ? 'Stop and send voice note'
               : typing
               ? 'Send message'
               : 'Record voice note'
           }
-          delayLongPress={200}
-          onPress={typing ? handleSend : undefined}
-          onLongPress={typing || recording ? undefined : startRecording}
-          onPressOut={recording ? stopRecording : undefined}
+          onPress={handleAction}
           style={({pressed}) => [styles.actionPill, pressed && styles.pressed]}>
           <Animated.View
             pointerEvents="none"
@@ -253,19 +258,20 @@ export function ChatComposer({
             pointerEvents="none"
             style={[styles.iconLayer, actionLayerStyle]}>
             <Ionicons
-              name={recording ? 'trash-outline' : 'send'}
-              size={20}
+              name={recording ? 'stop' : 'send'}
+              size={recording ? 18 : 20}
               color={colors.onAccent}
             />
           </Animated.View>
         </Pressable>
       </View>
 
-      <GiphySheet
-        visible={gifOpen}
-        onClose={() => setGifOpen(false)}
-        onPick={url => {
-          setGifOpen(false);
+      <MediaSheet
+        visible={mediaOpen}
+        onClose={() => setMediaOpen(false)}
+        onPickEmoji={insertEmoji}
+        onPickMedia={url => {
+          setMediaOpen(false);
           onSendGif(url);
         }}
       />
@@ -295,16 +301,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   circle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.iconCircle,
-  },
-  cameraSlot: {
-    height: 44,
-    overflow: 'hidden',
   },
   input: {
     flex: 1,
@@ -312,20 +314,17 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.md,
     color: colors.textPrimary,
   },
-  gifButton: {
-    height: 30,
-    paddingHorizontal: 8,
-    borderRadius: 8,
+  waveform: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.textSecondary,
+    gap: 3,
+    height: 26,
   },
-  gifText: {
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.4,
-    color: colors.textSecondary,
+  waveBar: {
+    width: 3,
+    height: 24,
+    borderRadius: 2,
+    backgroundColor: colors.accentPrimary,
   },
   actionPill: {
     minWidth: 56,
@@ -344,27 +343,16 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
-  recordLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.danger,
-  },
   timer: {
     fontSize: fontSizes.sm,
-    fontWeight: '600',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
   },
   hint: {
     flex: 1,
-    textAlign: 'center',
-    fontSize: fontSizes.sm,
+    textAlign: 'right',
+    fontSize: fontSizes.xs,
     color: colors.textSecondary,
   },
 });
