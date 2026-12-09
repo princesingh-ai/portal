@@ -11,9 +11,12 @@ import {
   View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import {launchImageLibrary} from 'react-native-image-picker';
 import Animated, {FadeInDown} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import {Avatar} from '../components/Avatar';
+import {uploadMedia} from '../services/api';
 import {useAuthStore} from '../store/useAuthStore';
 import {useSocialStore} from '../store/useSocialStore';
 import {colors, layout, radii, spacing, type} from '../theme';
@@ -33,11 +36,41 @@ export function ProfileSetupScreen({onDone}: ProfileSetupScreenProps) {
   const [name, setName] = useState(cachedUser?.name ?? '');
   const [username, setUsername] = useState(cachedUser?.username ?? '');
   const [bio, setBio] = useState(cachedUser?.bio ?? '');
+  const [avatarUrl, setAvatarUrl] = useState(cachedUser?.avatarUrl ?? null);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const handle = username.trim().replace(/^@/, '').toLowerCase();
   const validHandle = USERNAME_RE.test(handle);
-  const canFinish = validHandle && !saving;
+  const canFinish = validHandle && !saving && !uploading;
+
+  const pickAvatar = useCallback(async () => {
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 1,
+      quality: 0.8,
+      maxWidth: 1200,
+      maxHeight: 1200,
+    });
+    const asset = result.assets?.[0];
+    if (!asset?.uri) {
+      return;
+    }
+    setUploading(true);
+    try {
+      setAvatarUrl(
+        await uploadMedia(
+          asset.uri,
+          asset.fileName ?? `avatar-${Date.now()}.jpg`,
+          asset.type ?? 'image/jpeg',
+        ),
+      );
+    } catch {
+      // Keep the form usable; the user can retry or skip the photo.
+    } finally {
+      setUploading(false);
+    }
+  }, []);
 
   const finish = useCallback(async () => {
     if (!canFinish) {
@@ -48,12 +81,13 @@ export function ProfileSetupScreen({onDone}: ProfileSetupScreenProps) {
       name: name.trim(),
       username: handle,
       bio: bio.trim(),
+      ...(avatarUrl ? {avatarUrl} : {}),
     });
     setSaving(false);
     if (ok) {
       onDone();
     }
-  }, [bio, canFinish, handle, name, onDone, updateProfile]);
+  }, [avatarUrl, bio, canFinish, handle, name, onDone, updateProfile]);
 
   return (
     <KeyboardAvoidingView
@@ -87,6 +121,35 @@ export function ProfileSetupScreen({onDone}: ProfileSetupScreenProps) {
             Friends find you by name and @handle. You can change both later.
           </Text>
         </Animated.View>
+
+        <View style={styles.photoRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a profile photo"
+            onPress={pickAvatar}
+            disabled={uploading}
+            style={({pressed}) => [
+              styles.photoButton,
+              pressed && styles.pressed,
+            ]}>
+            <View style={styles.photoRing}>
+              <Avatar name={name || 'You'} url={avatarUrl} size={84} />
+              <View style={styles.photoBadge}>
+                {uploading ? (
+                  <ActivityIndicator size="small" color={colors.onAccent} />
+                ) : (
+                  <Ionicons name="camera" size={16} color={colors.onAccent} />
+                )}
+              </View>
+            </View>
+            <View style={styles.photoCopy}>
+              <Text style={styles.photoTitle}>Add a real photo</Text>
+              <Text style={styles.photoHint}>
+                Faces build trust. A clear, warm shot works best.
+              </Text>
+            </View>
+          </Pressable>
+        </View>
 
         <View style={styles.card}>
           <Text style={styles.label}>Name</Text>
@@ -197,6 +260,53 @@ const styles = StyleSheet.create({
     maxWidth: 330,
     fontSize: type.md,
     lineHeight: 22,
+    color: colors.textSecondary,
+  },
+  photoRow: {
+    marginTop: spacing.xl,
+  },
+  photoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radii.card,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.accentLight,
+    backgroundColor: colors.surface,
+  },
+  photoRing: {
+    padding: 3,
+    borderRadius: radii.pill,
+    borderWidth: 2,
+    borderColor: colors.accentPrimary,
+  },
+  photoBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 28,
+    height: 28,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.surface,
+    backgroundColor: colors.accentPrimary,
+  },
+  photoCopy: {
+    flex: 1,
+  },
+  photoTitle: {
+    fontSize: type.md,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  photoHint: {
+    marginTop: 3,
+    fontSize: type.xs,
+    lineHeight: 17,
     color: colors.textSecondary,
   },
   card: {

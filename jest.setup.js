@@ -36,6 +36,16 @@ jest.mock('react-native-fast-image', () => {
   return {__esModule: true, default: Image};
 });
 
+jest.mock('react-native-video', () => {
+  const {View} = require('react-native');
+  return {__esModule: true, default: View, Video: View};
+});
+
+jest.mock('react-native-image-picker', () => ({
+  launchImageLibrary: jest.fn(async () => ({assets: []})),
+  launchCamera: jest.fn(async () => ({assets: []})),
+}));
+
 jest.mock('react-native-audio-recorder-player', () => ({
   __esModule: true,
   default: jest.fn().mockImplementation(() => ({
